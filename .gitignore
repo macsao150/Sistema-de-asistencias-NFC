@@ -1,0 +1,16 @@
+.env
+backend/.env
+backend/vendor/
+backend/writable/cache/*
+backend/writable/logs/*
+backend/writable/session/*
+backend/writable/uploads/*
+backend/writable/respaldos/*
+!backend/writable/**/index.html
+realtime/node_modules/
+station/.env
+station/.venv/
+station/*.sqlite3*
+__pycache__/
+certs/*
+!certs/LEEME.md

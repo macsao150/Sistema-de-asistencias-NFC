@@ -1,0 +1,78 @@
+# Blueprint de Render: crea el servicio con un clic desde el repositorio.
+# Guía completa: docs/09-desplegar-en-render.md
+#
+# Un solo servicio web corre la API, el panel, el worker y el tiempo real
+# (deploy/render/Dockerfile). TiDB Cloud, MongoDB Atlas y CompreFace van
+# aparte, igual que en docker-compose.
+services:
+  - type: web
+    name: asistencias
+    runtime: docker
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    # free: se duerme tras 15 min sin visitas y el worker se detiene con él.
+    # starter (7 USD/mes): siempre encendido. Recomendado para uso real.
+    plan: free
+    region: oregon
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: CI_ENVIRONMENT
+        value: production
+      - key: APP_TIMEZONE
+        value: America/Mexico_City
+      # Secretos: Render los genera solo la primera vez
+      - key: APP_SECRET
+        generateValue: true
+      - key: STATION_SECRET
+        generateValue: true
+      - key: REALTIME_SECRET
+        generateValue: true
+      # TiDB Cloud (Connect > General). sync: false = Render te los pide al crear
+      - key: TIDB_HOST
+        sync: false
+      - key: TIDB_PORT
+        value: "4000"
+      - key: TIDB_USER
+        sync: false
+      - key: TIDB_PASSWORD
+        sync: false
+      - key: TIDB_DATABASE
+        value: asistencias
+      - key: TIDB_TIMEOUT
+        value: "3"
+      # MongoDB Atlas
+      - key: MONGO_URI
+        sync: false
+      - key: MONGO_DATABASE
+        value: asistencias
+      - key: MONGO_TIMEOUT_MS
+        value: "3000"
+      # CompreFace (no cabe en Render; ver la guía). Puede quedar vacío al inicio
+      - key: COMPREFACE_URL
+        sync: false
+      - key: COMPREFACE_API_KEY
+        sync: false
+      - key: FACIAL_UMBRAL_SIMILITUD
+        value: "0.85"
+      # Primer arranque: crea tablas, índices y (si es 1) datos de demostración
+      - key: RUN_INIT
+        value: "1"
+      - key: SEED_DEMO
+        value: "0"
+      # Primer administrador (el plan gratis no tiene consola para usuario:admin).
+      # Solo se usa si aún no existe ningún administrador. Bórralas después.
+      - key: ADMIN_INICIAL_CORREO
+        sync: false
+      - key: ADMIN_INICIAL_CONTRASENA
+        sync: false
+      # Respaldos: el botón (copias dentro de TiDB y MongoDB) funciona igual.
+      # Los archivos diarios necesitan un disco persistente (solo planes de pago).
+      - key: RESPALDO_AUTOMATICO
+        value: "0"
+      - key: RESPALDO_COPIAS_MAX
+        value: "5"
+      - key: WORKER_INTERVAL
+        value: "10"
+      - key: APACHE_MAX_WORKERS
+        value: "8"

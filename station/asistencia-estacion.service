@@ -1,0 +1,23 @@
+# Servicio systemd de la estación.
+#   sudo cp asistencia-estacion.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now asistencia-estacion
+#   journalctl -u asistencia-estacion -f
+[Unit]
+Description=Estacion de asistencia NFC + facial
+After=network-online.target pcscd.service
+Wants=network-online.target pcscd.service
+
+[Service]
+Type=simple
+User=asistencia
+Group=asistencia
+WorkingDirectory=/opt/asistencia-estacion
+ExecStart=/opt/asistencia-estacion/.venv/bin/python -m estacion
+Restart=always
+RestartSec=5
+StateDirectory=asistencia-estacion
+# La cámara y el lector USB requieren estos grupos en Raspberry Pi OS
+SupplementaryGroups=video plugdev
+
+[Install]
+WantedBy=multi-user.target

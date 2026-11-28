@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Asistencias · Control escolar NFC</title>
+  <!-- Dependencias servidas localmente (frontend/vendor): la app no depende de un CDN externo -->
+  <link href="vendor/inter/inter.css" rel="stylesheet">
+  <link href="vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+  <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="css/app.css" rel="stylesheet">
+</head>
+<body>
+  <!-- Toda la interfaz se dibuja desde js/app.js. Si JavaScript falla al
+       cargar, este mensaje evita una pantalla en blanco. -->
+  <div id="raiz">
+    <div class="vacio" style="padding-top:20vh">
+      <i class="bi bi-hourglass-split"></i>Cargando la plataforma de asistencias…
+    </div>
+  </div>
+
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toasts"></div>
+  <div class="modal fade" id="modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content" id="modal-contenido"></div></div>
+  </div>
+
+  <script src="vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

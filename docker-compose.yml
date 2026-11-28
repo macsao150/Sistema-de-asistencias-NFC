@@ -1,0 +1,67 @@
+# =====================================================================
+#  Despliegue de PRODUCCIÓN
+#  Bases de datos administradas en la nube (TiDB Cloud y MongoDB Atlas)
+#  y CompreFace desplegado aparte. Todo se configura en el archivo .env
+#
+#    cp .env.example .env      # y edita los valores
+#    docker compose up -d --build
+#
+#  Para desarrollo local con bases de datos en contenedores:
+#    docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+# =====================================================================
+name: asistencias
+
+x-backend: &backend
+  build:
+    context: ./backend
+    dockerfile: docker/Dockerfile
+    args:
+      HTTP_PROXY: ${BUILD_HTTP_PROXY:-}
+      HTTPS_PROXY: ${BUILD_HTTPS_PROXY:-}
+  image: asistencias/backend:1.0
+  env_file: .env
+  restart: unless-stopped
+  volumes:
+    # Caché compartida entre backend y worker: estado de los cortacircuitos,
+    # últimos latidos de sensores y salud. Si se escala a varias réplicas,
+    # cambie a Redis (docs/04-tolerancia-a-fallos.md).
+    - backend-cache:/var/www/html/writable/cache
+    - backend-logs:/var/www/html/writable/logs
+    # Respaldos automáticos diarios (archivos). Respalda también esta carpeta
+    # fuera del servidor (ver docs/05, sección Respaldos).
+    - backend-respaldos:/var/www/html/writable/respaldos
+    - ./certs:/certs:ro
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: asistencias/frontend:1.0
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:80"
+    depends_on: [backend, realtime]
+
+  backend:
+    <<: *backend
+    environment:
+      RUN_INIT: "1"
+
+  worker:
+    <<: *backend
+    command: ["php", "spark", "worker:run"]
+    healthcheck:
+      disable: true
+    depends_on: [backend]
+
+  realtime:
+    build: ./realtime
+    image: asistencias/realtime:1.0
+    env_file: .env
+    restart: unless-stopped
+
+volumes:
+  backend-cache:
+  backend-logs:
+  backend-respaldos:

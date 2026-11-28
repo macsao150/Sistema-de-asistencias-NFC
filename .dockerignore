@@ -1,0 +1,17 @@
+# Contexto de construcción de deploy/render/Dockerfile (raíz del proyecto).
+# Nunca enviar credenciales ni dependencias locales a la imagen.
+.git
+.env
+**/.env
+backend/vendor
+backend/writable/cache/*
+backend/writable/logs/*
+backend/writable/session/*
+backend/writable/uploads/*
+backend/writable/respaldos/*
+realtime/node_modules
+station
+tools
+docs
+database
+certs

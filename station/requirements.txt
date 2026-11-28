@@ -1,0 +1,9 @@
+# Cliente de estación (Raspberry Pi / mini PC con lector NFC USB y cámara)
+requests==2.32.3
+python-dotenv==1.0.1
+cryptography==43.0.3
+# Lector NFC PC/SC (ACR122U y compatibles). En Debian/Raspberry Pi OS:
+#   sudo apt install pcscd libpcsclite-dev swig
+pyscard==2.2.0
+# Cámara. En equipos sin entorno gráfico usa la variante headless.
+opencv-python-headless==4.10.0.84

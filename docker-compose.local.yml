@@ -1,0 +1,51 @@
+# =====================================================================
+#  Override para DESARROLLO / PRUEBAS en una sola máquina.
+#  Agrega TiDB (nodo único), MongoDB y un simulador de CompreFace.
+#
+#    cp .env.local.example .env
+#    docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+#
+#  Para usar CompreFace REAL en lugar del simulador:
+#    docker compose -f docker-compose.yml -f docker-compose.local.yml --profile compreface up -d
+#    (y en .env: COMPREFACE_URL=http://compreface:80 y la API key creada en su UI)
+# =====================================================================
+services:
+  tidb:
+    image: pingcap/tidb:v8.5.1
+    command: ["--store=unistore", "--path=/data/tidb", "--host=0.0.0.0", "-P", "4000"]
+    restart: unless-stopped
+    ports: ["4000:4000"]
+    volumes: [tidb-data:/data]
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports: ["27017:27017"]
+    volumes: [mongo-data:/data/db]
+
+  compreface-mock:
+    build: ./tools/compreface-mock
+    image: asistencias/compreface-mock:1.0
+    environment:
+      API_KEY: ${COMPREFACE_API_KEY:-mock}
+
+  # CompreFace real (todo en uno). Requiere ~4 GB de RAM y CPU con AVX.
+  compreface:
+    image: exadel/compreface:1.2.0
+    profiles: ["compreface"]
+    ports: ["8000:80"]
+    volumes: [compreface-db:/var/lib/postgresql/data]
+
+  backend:
+    depends_on: [tidb, mongo]
+    environment:
+      RUN_INIT: "1"
+      SEED_DEMO: "1"
+
+  worker:
+    depends_on: [tidb, mongo, backend]
+
+volumes:
+  tidb-data:
+  mongo-data:
+  compreface-db:
