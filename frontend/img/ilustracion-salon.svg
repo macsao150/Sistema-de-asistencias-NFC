@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 440">
+  <!-- pared y piso -->
+  <rect x="0" y="404" width="600" height="36" fill="#e4dcfb"/>
+  <rect x="0" y="400" width="600" height="6" fill="#d3c7f7"/>
+  <!-- reloj -->
+  <circle cx="420" cy="74" r="26" fill="#fff" stroke="#3b2a8f" stroke-width="5"/>
+  <path d="M420 58v17l11 7" stroke="#3b2a8f" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <!-- calendario -->
+  <rect x="478" y="50" width="70" height="66" rx="8" fill="#fff"/>
+  <rect x="478" y="50" width="70" height="18" rx="8" fill="#ec4899"/>
+  <rect x="478" y="60" width="70" height="8" fill="#ec4899"/>
+  <g fill="#d9d2f5"><rect x="488" y="76" width="10" height="9" rx="2"/><rect x="503" y="76" width="10" height="9" rx="2"/><rect x="518" y="76" width="10" height="9" rx="2"/><rect x="533" y="76" width="8" height="9" rx="2"/>
+  <rect x="488" y="92" width="10" height="9" rx="2"/><rect x="518" y="92" width="10" height="9" rx="2"/><rect x="533" y="92" width="8" height="9" rx="2"/></g>
+  <rect x="503" y="92" width="10" height="9" rx="2" fill="#6d3fe0"/>
+
+  <!-- pizarrón con gráfica -->
+  <rect x="34" y="40" width="312" height="182" rx="10" fill="#3b2a8f"/>
+  <rect x="44" y="50" width="292" height="162" rx="6" fill="#2a1d6b"/>
+  <g>
+    <rect x="70" y="150" width="20" height="40" rx="3" fill="#a78bfa"/>
+    <rect x="98" y="122" width="20" height="68" rx="3" fill="#a78bfa"/>
+    <rect x="126" y="138" width="20" height="52" rx="3" fill="#a78bfa"/>
+    <rect x="154" y="100" width="20" height="90" rx="3" fill="#f472b6"/>
+    <rect x="64" y="190" width="118" height="3" rx="1.5" fill="#6b5bb5"/>
+  </g>
+  <rect x="70" y="70" width="80" height="8" rx="4" fill="#fff" opacity=".85"/>
+  <g>
+    <circle cx="210" cy="86" r="9" fill="#10b981"/><path d="M205.5 86l3 3 6-6" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="226" y="82" width="86" height="8" rx="4" fill="#fff" opacity=".7"/>
+    <circle cx="210" cy="116" r="9" fill="#10b981"/><path d="M205.5 116l3 3 6-6" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="226" y="112" width="70" height="8" rx="4" fill="#fff" opacity=".7"/>
+    <circle cx="210" cy="146" r="9" fill="#f59e0b"/><rect x="206" y="145" width="8" height="2.5" rx="1" fill="#fff"/>
+    <rect x="226" y="142" width="78" height="8" rx="4" fill="#fff" opacity=".7"/>
+    <circle cx="210" cy="176" r="9" fill="#10b981"/><path d="M205.5 176l3 3 6-6" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="226" y="172" width="60" height="8" rx="4" fill="#fff" opacity=".7"/>
+  </g>
+  <rect x="24" y="222" width="332" height="9" rx="3" fill="#c9bff0"/>
+
+  <!-- maestra -->
+  <g>
+    <rect x="364" y="318" width="15" height="84" rx="6" fill="#1f1547"/>
+    <rect x="384" y="318" width="15" height="84" rx="6" fill="#1f1547"/>
+    <rect x="358" y="396" width="24" height="9" rx="4" fill="#1f1547"/>
+    <rect x="382" y="396" width="24" height="9" rx="4" fill="#1f1547"/>
+    <path d="M352 262 q0-26 29-26 q29 0 29 26 v66 h-58z" fill="#6d3fe0"/>
+    <path d="M370 237 l11 26 l11-26z" fill="#fff"/>
+    <path d="M360 254 L330 206" stroke="#6d3fe0" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="328" cy="202" r="7" fill="#e8b48f"/>
+    <path d="M404 256 L414 300" stroke="#6d3fe0" stroke-width="14" stroke-linecap="round"/>
+    <rect x="404" y="286" width="30" height="40" rx="4" fill="#1f1547"/>
+    <rect x="408" y="291" width="22" height="28" rx="2" fill="#c4b5fd"/>
+    <rect x="375" y="222" width="12" height="16" fill="#e8b48f"/>
+    <circle cx="381" cy="206" r="21" fill="#e8b48f"/>
+    <path d="M359 206 q0-26 23-26 q24 0 23 24 q-12 0 -20-10 q-8 12 -26 12z" fill="#3a2318"/>
+    <path d="M359 206 q-6 22 4 34 l6-30z" fill="#3a2318"/>
+  </g>
+
+  <!-- lector NFC en la pared -->
+  <rect x="518" y="168" width="44" height="66" rx="8" fill="#fff" stroke="#d3c7f7" stroke-width="3"/>
+  <rect x="526" y="178" width="28" height="18" rx="3" fill="#1f1547"/>
+  <circle cx="540" cy="216" r="7" fill="none" stroke="#6d3fe0" stroke-width="2.5"/>
+  <circle cx="540" cy="216" r="2.5" fill="#6d3fe0"/>
+  <circle cx="553" cy="226" r="3" fill="#10b981"/>
+  <path d="M506 186a12 12 0 0 0 0 16M499 180a21 21 0 0 0 0 28" stroke="#ec4899" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <!-- confirmación -->
+  <circle cx="572" cy="150" r="15" fill="#10b981"/>
+  <path d="M565 150l5 5 9-9" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- alumno -->
+  <g>
+    <rect x="452" y="330" width="14" height="72" rx="6" fill="#334155"/>
+    <rect x="470" y="330" width="14" height="72" rx="6" fill="#334155"/>
+    <rect x="446" y="396" width="22" height="9" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect x="468" y="396" width="22" height="9" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect x="432" y="270" width="22" height="54" rx="8" fill="#f59e0b"/>
+    <path d="M446 290 q0-24 22-24 q22 0 22 24 v46 h-44z" fill="#0d9488"/>
+    <path d="M482 284 L496 220" stroke="#0d9488" stroke-width="12" stroke-linecap="round"/>
+    <circle cx="497" cy="216" r="6" fill="#a8693f"/>
+    <rect x="489" y="197" width="13" height="19" rx="2" fill="#fff" stroke="#6d3fe0" stroke-width="2" transform="rotate(12 495 206)"/>
+    <rect x="462" y="252" width="11" height="14" fill="#a8693f"/>
+    <circle cx="468" cy="238" r="18" fill="#a8693f"/>
+    <path d="M450 236 q0-22 19-22 q18 0 18 20 q-10-8 -26-6 q-6 2 -11 8z" fill="#111827"/>
+  </g>
+
+  <!-- maceta -->
+  <rect x="20" y="360" width="34" height="40" rx="5" fill="#ec4899"/>
+  <ellipse cx="30" cy="336" rx="9" ry="22" fill="#10b981" transform="rotate(-20 30 336)"/>
+  <ellipse cx="46" cy="332" rx="9" ry="24" fill="#059669" transform="rotate(18 46 332)"/>
+  <ellipse cx="38" cy="324" rx="7" ry="22" fill="#34d399"/>
+  <!-- libros -->
+  <rect x="80" y="384" width="80" height="16" rx="3" fill="#6d3fe0"/>
+  <rect x="88" y="368" width="70" height="16" rx="3" fill="#f59e0b"/>
+  <rect x="84" y="352" width="74" height="16" rx="3" fill="#0d9488"/>
+</svg>

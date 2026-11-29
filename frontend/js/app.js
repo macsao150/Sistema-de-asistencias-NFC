@@ -84,10 +84,11 @@ function pintarLayout(u) {
   document.getElementById('raiz').innerHTML = `
     <div class="app">
       <aside class="sidebar" id="sidebar">
-        <div class="marca"><div class="nombre">asistencias</div><div class="sub">CONTROL ESCOLAR · NFC</div></div>
+        <div class="marca"><img src="img/logo.svg" alt="" class="marca-logo"><div><div class="nombre">asistencias</div><div class="sub">CONTROL ESCOLAR · NFC</div></div></div>
         <div class="nav-titulo">Principal</div>
         <nav class="nav-app">${MENU.map(item).join('')}</nav>
         <div class="pie">
+          <div class="nav-titulo">Sistema</div>
           <nav class="nav-app">${MENU_PIE.map(item).join('')}</nav>
           <div class="tarjeta-periodo"><div class="fw-medium">${u.rol === 'profesor' ? 'Panel docente' : 'Panel de administración'}</div>
             <div class="text-secundario small" id="periodo-nombre">Periodo actual</div></div>
@@ -103,7 +104,7 @@ function pintarLayout(u) {
           </button>
           <div class="dropdown">
             <button class="btn btn-link text-decoration-none text-dark d-flex align-items-center gap-2" data-bs-toggle="dropdown">
-              <span class="usuario"><b>${esc(u.nombre)}</b><small>${esc(NOMBRE_ROL[u.rol] || u.rol)}</small></span><i class="bi bi-chevron-down small"></i>
+              <span class="avatar" aria-hidden="true">${esc((u.nombre || '?').trim().charAt(0).toUpperCase())}</span><span class="usuario"><b>${esc(u.nombre)}</b><small>${esc(NOMBRE_ROL[u.rol] || u.rol)}</small></span><i class="bi bi-chevron-down small"></i>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
               <li><span class="dropdown-item-text small text-secundario">${esc(u.correo || '')}</span></li>
@@ -195,7 +196,19 @@ async function enrutar() {
     limpiarVista = await m[fn]({ cont, params: r.params, usuario: u, navegar });
   }, dibujar);
   await dibujar();
+  animarEntrada(cont);
   window.scrollTo(0, 0);
+}
+
+/**
+ * Transición al cambiar de módulo: la vista recién dibujada entra con un
+ * deslizamiento suave y sus tarjetas aparecen en cascada. La clase se quita
+ * al terminar, para que las actualizaciones en vivo no repitan la animación.
+ */
+function animarEntrada(cont) {
+  if (!cont.isConnected) return;
+  cont.classList.add('vista-entrando');
+  setTimeout(() => cont.classList.remove('vista-entrando'), 900);
 }
 
 function arrancar() {

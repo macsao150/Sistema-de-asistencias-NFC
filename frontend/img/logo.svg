@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Logo de la plataforma: credencial NFC con birrete -->
+  <rect width="64" height="64" rx="18" fill="#6d3fe0"/>
+  <g transform="rotate(-8 32 40)">
+    <rect x="8" y="27" width="48" height="29" rx="6" fill="#fff"/>
+    <rect x="14" y="44" width="20" height="3.4" rx="1.7" fill="#e4dcfb"/>
+    <rect x="14" y="37" width="13" height="3.4" rx="1.7" fill="#e4dcfb"/>
+    <path d="M40 36a5.5 5.5 0 0 1 0 8M45 32.5a10.5 10.5 0 0 1 0 15" stroke="#6d3fe0" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(-3 -2) scale(1.18) rotate(-8 24 20)">
+    <path d="M15 22 v6 q9 5 18 0 v-6 L24 26.5Z" fill="#1f1547"/>
+    <path d="M6 18 L24 9 L42 18 L24 27Z" fill="#1f1547" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M24 18 L38 21.5 V31" stroke="#ec4899" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="38" cy="32.5" r="2.6" fill="#ec4899"/>
+    <circle cx="24" cy="18" r="2" fill="#ec4899"/>
+  </g>
+</svg>

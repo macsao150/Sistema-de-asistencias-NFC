@@ -5,14 +5,20 @@ import { alEnviar } from '../ui.js';
 
 const presentacion = (titulo, texto) => `
   <section class="presentacion">
-    <div class="marca p-0"><div class="nombre text-white">asistencias</div><div class="sub text-white-50">CONTROL ESCOLAR · NFC</div></div>
+    <div class="marca p-0"><img src="img/logo.svg" alt="" class="marca-logo"><div><div class="nombre">asistencias</div><div class="sub">CONTROL ESCOLAR · NFC</div></div></div>
+    <img class="ilustracion" src="img/ilustracion-salon.svg" alt="Maestra frente al pizarrón y alumno registrando su entrada con la tarjeta NFC">
     <h1>${titulo}</h1>
-    <p class="opacity-75">${texto}</p>
-    <div class="punto"><b>01</b><div><div class="fw-semibold">Registro con NFC</div><div class="opacity-75 small">Lecturas vinculadas a cada estudiante.</div></div></div>
-    <div class="punto"><b>02</b><div><div class="fw-semibold">Gestión con respaldo</div><div class="opacity-75 small">Asistencia manual cuando sea necesario.</div></div></div>
-    <div class="punto"><b>03</b><div><div class="fw-semibold">Decisiones con datos</div><div class="opacity-75 small">Horarios, incidencias y reportes claros.</div></div></div>
-    <div class="small opacity-50 mt-5">Plataforma de asistencia institucional · 2026</div>
+    <p class="lead-login">${texto}</p>
+    <div class="puntos">
+      <div class="punto"><i class="bi bi-credit-card-2-front ic-morado"></i><div><div class="fw-semibold">Registro con NFC</div><div class="small text-secundario">Lecturas vinculadas a cada estudiante.</div></div></div>
+      <div class="punto"><i class="bi bi-pencil-square ic-ambar"></i><div><div class="fw-semibold">Gestión con respaldo</div><div class="small text-secundario">Asistencia manual cuando sea necesario.</div></div></div>
+      <div class="punto"><i class="bi bi-bar-chart ic-teal"></i><div><div class="fw-semibold">Decisiones con datos</div><div class="small text-secundario">Horarios, incidencias y reportes claros.</div></div></div>
+    </div>
+    <div class="small text-secundario mt-4">Plataforma de asistencia institucional · 2026</div>
   </section>`;
+
+/** Logo que se muestra arriba del formulario cuando la presentación se oculta (celular). */
+const marcaMovil = '<div class="marca marca-movil p-0 mb-4"><img src="img/logo.svg" alt="" class="marca-logo"><div><div class="nombre">asistencias</div><div class="sub">CONTROL ESCOLAR · NFC</div></div></div>';
 
 export function login({ alEntrar }) {
   const raiz = document.getElementById('raiz');
@@ -21,9 +27,10 @@ export function login({ alEntrar }) {
       ${presentacion('Cada entrada cuenta.', 'La asistencia de tu institución, conectada en un solo lugar.')}
       <section class="acceso">
         <form id="f-login" novalidate>
+          ${marcaMovil}
           <div class="banners mb-3 position-static" id="banners"></div>
           <div class="etiqueta-mini mb-2">ACCESO INSTITUCIONAL</div>
-          <h2 class="h3 fw-semibold">Bienvenido de nuevo</h2>
+          <h2 class="h3 fw-bold titulo-acceso">Bienvenido de nuevo</h2>
           <p class="text-secundario">Ingresa con la cuenta que te asignó tu institución.</p>
           <div class="mb-3"><label class="form-label">Correo institucional</label>
             <input class="form-control" name="correo" type="email" autocomplete="username" placeholder="nombre@institucion.edu.mx" required></div>
@@ -70,9 +77,10 @@ export function recuperar() {
       ${presentacion('Vuelve a tu comunidad.', 'Recupera tu acceso y continúa gestionando la asistencia de tu institución.')}
       <section class="acceso">
         <form id="f-rec" novalidate>
+          ${marcaMovil}
           <div class="banners mb-3 position-static" id="banners"></div>
           <div class="etiqueta-mini mb-2">ACCESO INSTITUCIONAL</div>
-          <h2 class="h3 fw-semibold">Recupera tu contraseña</h2>
+          <h2 class="h3 fw-bold titulo-acceso">Recupera tu contraseña</h2>
           <p class="text-secundario">Ingresa tu correo institucional. Si existe una cuenta asociada, recibirás un enlace para crear una nueva contraseña.</p>
           <div class="mb-4"><label class="form-label">Correo institucional</label>
             <input class="form-control" name="correo" type="email" placeholder="nombre@institucion.edu.mx" required></div>
