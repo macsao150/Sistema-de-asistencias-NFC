@@ -68,7 +68,8 @@ function reemplazar(t, alTerminar) {
   c.querySelector('#leer').onclick = async () => {
     try {
       const { lectura } = await api('/tarjetas/ultima-lectura');
-      if (!lectura) return toast('Aún no hay lecturas recientes en el lector de registro.', 'aviso');
+      // Solo una lectura del último minuto y que no sea la credencial anterior.
+      if (!lectura || lectura.hace_segundos > 60 || lectura.uid === t.uid) return toast('Aún no hay lecturas recientes en el lector de registro. Acerca la nueva tarjeta y vuelve a intentar.', 'aviso');
       c.querySelector('[name=uid_nuevo]').value = lectura.uid;
       if (!lectura.disponible) toast('Esa tarjeta no está disponible (ya asignada o bloqueada).', 'aviso');
     } catch (e) { avisarError(e); }
@@ -102,11 +103,15 @@ export async function vincular({ cont, params, navegar }) {
 
   const f = cont.querySelector('#f-vinc');
   const det = cont.querySelector('#deteccion');
+  // Lecturas que ya no cuentan: la que se mostró (o se descartó con "Volver a
+  // leer") y cualquiera de más de 15 s, para no mostrar una tarjeta que se
+  // acercó antes de abrir esta pantalla.
   let ultimo = null;
+  const RECIENTE_S = 15;
   const leer = async () => {
     try {
       const { lectura } = await api(`/tarjetas/ultima-lectura?dispositivo=${encodeURIComponent(cont.querySelector('#lector').value)}`);
-      if (!lectura || lectura.marca_tiempo === ultimo) return;
+      if (!lectura || lectura.marca_tiempo === ultimo || lectura.hace_segundos > RECIENTE_S) return;
       ultimo = lectura.marca_tiempo;
       f.uid.value = lectura.uid;
       det.innerHTML = lectura.disponible
@@ -114,7 +119,8 @@ export async function vincular({ cont, params, navegar }) {
         : `<div class="fw-medium" style="color:var(--c-error)"><i class="bi bi-x-circle"></i> Tarjeta no disponible</div><div class="mono mt-1">UID ${esc(lectura.uid)}</div><div class="small text-secundario">${lectura.bloqueada ? 'Está bloqueada.' : 'Ya pertenece a ' + esc(lectura.asignada_a)}</div>`;
     } catch { /* sigue esperando */ }
   };
-  cont.querySelector('#releer').onclick = () => { ultimo = null; f.uid.value = ''; det.innerHTML = '<div class="small text-secundario"><span class="spinner-grow spinner-grow-sm"></span> Esperando lectura…</div>'; };
+  // No se reinicia "ultimo": la tarjeta ya leída solo vuelve a aparecer si se acerca otra vez.
+  cont.querySelector('#releer').onclick = () => { f.uid.value = ''; det.innerHTML = '<div class="small text-secundario"><span class="spinner-grow spinner-grow-sm"></span> Esperando lectura… acerca la tarjeta al lector.</div>'; };
   const quitar = tiempoReal.escuchar('global', (m) => { if (m.tipo === 'lectura_registro') leer(); }, leer);
   const t = setInterval(leer, 3000);
   alEnviar(f, async (d) => {
