@@ -85,6 +85,7 @@ Roles: A = administrador, P = prefecto, D = directivo, T = profesor.
 | POST / PUT / DELETE | `/catalogos/{entidad}[/{id}]` | CRUD de catálogos (409 si está en uso) |
 | POST / PUT | `/profesores[/{id}]` | Alta (devuelve `contrasena_temporal`) / edición / activar |
 | POST / PUT | `/sensores[/{id}]` | Alta (devuelve `llave_estacion`) / configuración |
+| GET | `/sensores/{id}/llave` | Vuelve a mostrar la llave de la estación (queda en la bitácora) |
 | POST / PUT / DELETE | `/horarios[/{id}]` | Bloques con validación de cruces (409) |
 | POST | `/horarios/copiar` | `{salon_id, dia_origen, dias_destino[]}` |
 | GET / POST / PUT | `/usuarios[/{id}]` | Usuarios, rol y acceso |

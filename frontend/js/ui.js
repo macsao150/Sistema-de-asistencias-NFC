@@ -83,10 +83,20 @@ export function modal(html, { grande = false } = {}) {
   dlg.classList.toggle('modal-lg', grande);
   document.getElementById('modal-contenido').innerHTML = html;
   modalBs ??= new bootstrap.Modal('#modal');
-  modalBs.show();
+  // Si el modal anterior todavía se está cerrando (animación), Bootstrap ignora
+  // show(): se espera a que termine de ocultarse y se abre el nuevo contenido.
+  if (ocultandoModal) document.getElementById('modal').addEventListener('hidden.bs.modal', () => modalBs.show(), { once: true });
+  else modalBs.show();
   return document.getElementById('modal-contenido');
 }
-export const cerrarModal = () => modalBs?.hide();
+let ocultandoModal = false;
+export const cerrarModal = () => {
+  const el = document.getElementById('modal');
+  if (!modalBs || !el.classList.contains('show')) return;
+  ocultandoModal = true;
+  el.addEventListener('hidden.bs.modal', () => { ocultandoModal = false; }, { once: true });
+  modalBs.hide();
+};
 
 export function confirmar(titulo, texto, boton = 'Confirmar') {
   return new Promise((ok) => {

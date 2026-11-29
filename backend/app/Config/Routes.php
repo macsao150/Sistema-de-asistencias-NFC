@@ -94,6 +94,7 @@ $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function (R
 
         $r->post('sensores', 'SensoresController::crear');
         $r->put('sensores/(:num)', 'SensoresController::actualizar/$1');
+        $r->get('sensores/(:num)/llave', 'SensoresController::llave/$1');
 
         $r->post('horarios', 'HorariosController::crear');
         $r->post('horarios/copiar', 'HorariosController::copiar');

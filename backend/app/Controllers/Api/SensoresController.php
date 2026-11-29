@@ -98,6 +98,21 @@ class SensoresController extends BaseApiController
         ], 201);
     }
 
+    /** GET /api/sensores/{id}/llave (administrador): vuelve a mostrar la llave de la estación. */
+    public function llave(int $id)
+    {
+        $s = Tidb::run(static fn ($db) => $db->table('sensor')->select('identificador_dispositivo')->where('sensor_id', $id)->get()->getRowArray());
+        if (! $s) {
+            throw ApiException::noEncontrado('Sensor');
+        }
+        Bitacora::registrar('consulta_llave_sensor', $s['identificador_dispositivo'], 'Consulta de la llave de la estación');
+
+        return $this->ok([
+            'identificador_dispositivo' => $s['identificador_dispositivo'],
+            'llave_estacion'            => Token::llaveEstacion($s['identificador_dispositivo']),
+        ]);
+    }
+
     public function actualizar(int $id)
     {
         $d = $this->validar($this->datos(), [
