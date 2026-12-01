@@ -20,7 +20,7 @@ services:
       - key: CI_ENVIRONMENT
         value: production
       - key: APP_TIMEZONE
-        value: America/Mexico_City
+        value: America/Mazatlan
       # Secretos: Render los genera solo la primera vez
       - key: APP_SECRET
         generateValue: true
