@@ -67,6 +67,9 @@ class TarjetasController extends BaseApiController
             ->join('alumno a', 'a.alumno_id = t.alumno_id', 'left')->where('t.uid', $l['uid'])->get()->getRowArray());
 
         return $this->ok(['lectura' => $l + [
+            // Antigüedad según el reloj del servidor: el navegador decide si la lectura
+            // es nueva sin depender de su propio reloj.
+            'hace_segundos' => max(0, time() - strtotime($l['marca_tiempo'])),
             'disponible' => ! $t || ($t['alumno_id'] === null && $t['activa']),
             'asignada_a' => $t['alumno'] ?? null,
             'bloqueada'  => $t && ! $t['activa'],

@@ -15,7 +15,7 @@ class HealthController extends BaseApiController
 {
     public function index()
     {
-        return $this->ok((new HealthService())->estado());
+        return $this->ok((new HealthService())->estado() + ['zona_horaria' => app_timezone()]);
     }
 
     /** GET /api/sistema/estado (administrador): detalle de cortacircuitos y colas. */

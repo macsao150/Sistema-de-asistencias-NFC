@@ -5,6 +5,7 @@ Estación de asistencia. Uso:
     python -m estacion --simular       # UIDs desde el teclado, sin cámara
     python -m estacion --modo registro # lector de prefectura (vincular tarjetas)
     python -m estacion --estado        # muestra la cola local y termina
+    python -m estacion --probar-lector # diagnóstico: lectores detectados y UID leídos
 
 Flujo en modo aula, por cada tarjeta:
   1. Lee el UID (se ignora la misma tarjeta dentro de DEBOUNCE_SECONDS).
@@ -59,15 +60,53 @@ def latido(api: ApiEstacion, cola: Cola, sync: Sincronizador, lector, camara, cf
         parar.wait(cfg.heartbeat_seconds)
 
 
+def probar_lector(archivo_env: str | None) -> None:
+    """Diagnóstico sin servidor: qué lectores ve el sistema y qué UID entregan."""
+    import os
+    from pathlib import Path
+    from .hardware import crear_lector, listar_lectores
+    if cfgmod.load_dotenv:
+        cfgmod.load_dotenv(archivo_env or Path.cwd() / ".env")
+    filtro = os.getenv("NFC_READER", "").strip()
+    invertir = os.getenv("NFC_TECLADO_INVERTIR", "0").strip() == "1"
+    if filtro.lower() != "teclado":
+        try:
+            lectores = listar_lectores()
+        except Exception as e:  # noqa: BLE001
+            print(f"No se pudo consultar los lectores PC/SC: {e}")
+            lectores = []
+        print("Lectores PC/SC detectados:", ", ".join(lectores) if lectores else "ninguno")
+    try:
+        lector = crear_lector(False, filtro, invertir)
+    except Exception as e:  # noqa: BLE001
+        print(f"\nNo se pudo abrir el lector: {e}")
+        if isinstance(e, ImportError):
+            print("Instala las dependencias: pip install -r requirements.txt")
+        return
+    print(f"Usando: {lector.descripcion}. Acerca una tarjeta (Ctrl+C para salir).")
+    try:
+        while True:
+            uid = lector.esperar_uid(timeout=1.0)
+            if uid:
+                print(f"  Tarjeta leída: {uid}", flush=True)
+    except KeyboardInterrupt:
+        print("\nFin de la prueba.")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="estacion", description="Estación de asistencia NFC + facial")
     p.add_argument("--simular", action="store_true", help="lee UIDs desde el teclado en lugar del lector NFC")
     p.add_argument("--modo", choices=["aula", "registro"], help="sobrescribe STATION_MODE")
     p.add_argument("--env", help="ruta del archivo .env")
     p.add_argument("--estado", action="store_true", help="muestra cuántas lecturas hay en la cola y termina")
+    p.add_argument("--probar-lector", action="store_true", help="muestra los lectores detectados y los UID que lee, sin enviar nada")
     p.add_argument("-v", "--verbose", action="store_true")
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+    if a.probar_lector:
+        probar_lector(a.env)
+        return
 
     cfg = cfgmod.cargar(a.env)
     modo = a.modo or cfg.modo
@@ -89,7 +128,7 @@ def main(argv=None):
     else:
         log.warning("No se pudo obtener la configuración del servidor; se trabajará en modo sin conexión.")
 
-    lector = crear_lector(a.simular, cfg.nfc_reader)
+    lector = crear_lector(a.simular, cfg.nfc_reader, cfg.nfc_teclado_invertir)
     camara = crear_camara(a.simular, cfg.camera_index, lector) if modo == "aula" else None
     log.info("Modo %s · lector %s · cámara %s · %d lecturas en cola", modo, lector.descripcion,
              "sí" if camara else "no", cola.pendientes())
@@ -106,9 +145,15 @@ def main(argv=None):
             if not uid:
                 continue
             t = time.monotonic()
-            if t - ultimo.get(uid, -1e9) < cfg.debounce_seconds:
-                continue
+            # Ventana deslizante: mientras la tarjeta siga sobre el lector (el
+            # lector la vuelve a reportar cada pocos segundos), se renueva la
+            # ventana y no cuenta como una lectura nueva. Hay que retirarla y
+            # acercarla otra vez, tras DEBOUNCE_SECONDS, para registrar de nuevo.
+            previo = ultimo.get(uid, -1e9)
             ultimo[uid] = t
+            if t - previo < cfg.debounce_seconds:
+                log.debug("Tarjeta %s sigue sobre el lector; se ignora la repetición", uid)
+                continue
 
             if modo == "registro":
                 r = api.lectura_registro(uid)

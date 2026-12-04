@@ -18,6 +18,7 @@ class Config:
     station_key: str
     modo: str
     nfc_reader: str
+    nfc_teclado_invertir: bool
     camera_index: int | None
     queue_path: Path
     connect_timeout: float
@@ -52,6 +53,7 @@ def cargar(archivo_env: str | None = None) -> Config:
         station_key=req("STATION_KEY"),
         modo=modo,
         nfc_reader=os.getenv("NFC_READER", "").strip(),
+        nfc_teclado_invertir=os.getenv("NFC_TECLADO_INVERTIR", "0").strip() == "1",
         camera_index=int(cam) if cam != "" else None,
         queue_path=Path(os.getenv("QUEUE_PATH", "./cola.sqlite3")),
         connect_timeout=float(os.getenv("HTTP_CONNECT_TIMEOUT", "3")),

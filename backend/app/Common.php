@@ -15,7 +15,7 @@
  */
 
 if (! function_exists('app_timezone')) {
-    /** Zona horaria de la institución (APP_TIMEZONE, por defecto America/Mexico_City). */
+    /** Zona horaria de la institución (APP_TIMEZONE, por defecto America/Mazatlan). */
     function app_timezone(): string
     {
         return config(\Config\App::class)->appTimezone;
