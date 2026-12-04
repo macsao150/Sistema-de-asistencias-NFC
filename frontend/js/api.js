@@ -33,11 +33,11 @@ export const sesion = {
 
 /**
  * @param {string} ruta  p. ej. '/sesiones/actual'
- * @param {{metodo?:string, datos?:any, form?:FormData, crudo?:boolean}} opciones
+ * @param {{metodo?:string, datos?:any, form?:FormData, crudo?:boolean, espera?:number}} opciones
  */
-export async function api(ruta, { metodo = 'GET', datos, form, crudo = false } = {}) {
+export async function api(ruta, { metodo = 'GET', datos, form, crudo = false, espera = TIMEOUT_MS } = {}) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), espera);
   const headers = { Accept: 'application/json' };
   if (sesion.token) headers.Authorization = `Bearer ${sesion.token}`;
   let body;
@@ -93,9 +93,9 @@ export async function api(ruta, { metodo = 'GET', datos, form, crudo = false } =
   });
 }
 
-/** Descarga un archivo (CSV) respetando el token. */
-export async function descargar(ruta, nombre) {
-  const resp = await api(ruta, { crudo: true });
+/** Descarga un archivo (CSV, .sql) respetando el token. Archivos grandes: más tiempo de espera. */
+export async function descargar(ruta, nombre, espera = 180000) {
+  const resp = await api(ruta, { crudo: true, espera });
   const blob = await resp.blob();
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement('a'), { href: url, download: nombre });

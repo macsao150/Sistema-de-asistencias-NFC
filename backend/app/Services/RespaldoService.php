@@ -26,6 +26,9 @@ use Throwable;
  *      writable/respaldos/AAAA-MM-DD_HHMMSS/mongo/<colección>.jsonl.gz   (Extended JSON)
  *    Se borran los que tengan más de RESPALDO_RETENCION_DIAS días (14 por defecto).
  *
+ * 3) DESCARGA .sql (botón en Configuración) → archivo de TiDB que la administración
+ *    guarda en su computadora. Se genera al momento y no se conserva en el servidor.
+ *
  * Tolerancia a fallos: cada base se respalda por separado. Si una está caída,
  * la otra se respalda igual y el resultado queda como "parcial". El historial
  * se guarda en un archivo JSON (no depende de ninguna base de datos).
@@ -39,6 +42,7 @@ class RespaldoService
     private const CACHE_EN_CURSO  = 'respaldo_en_curso';
     private const PREFIJO_MONGO   = 'respaldo_';
     private const LOTE            = 500;
+    private const LOTE_SQL        = 2000;
 
     private string $dir;
 
@@ -178,34 +182,79 @@ class RespaldoService
 
     private function volcarTidb(string $archivo): array
     {
-        $db     = $this->conexionTidb();
+        $db = $this->conexionTidb();
+        $gz = gzopen($archivo, 'wb6') ?: throw new RuntimeException('No se pudo crear ' . $archivo);
+        try {
+            $r = $this->volcadoSqlTidb($db, static fn (string $s) => gzwrite($gz, $s), 'mysql ... < tidb.sql (descomprimido)');
+        } finally {
+            gzclose($gz);
+            $db->close();
+        }
+
+        return ['ubicacion' => basename(dirname($archivo)) . '/tidb.sql.gz', 'bytes' => filesize($archivo)] + $r;
+    }
+
+    /**
+     * Genera un archivo .sql de TiDB para que la administración lo descargue y
+     * conserve una copia local. Se escribe en un archivo temporal (no en memoria)
+     * para que funcione aunque la base crezca. Quien llama debe borrar el archivo.
+     *
+     * @return array{archivo:string, nombre:string, tablas:int, registros:int}
+     */
+    public function archivoSqlParaDescargar(): array
+    {
+        $db  = $this->conexionTidb();
+        $dir = WRITEPATH . 'tmp';
+        if (! is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+        $archivo = tempnam($dir, 'tidb_') ?: throw new RuntimeException('No se pudo crear el archivo temporal.');
+        $fh      = fopen($archivo, 'wb') ?: throw new RuntimeException('No se pudo escribir el archivo temporal.');
+        try {
+            $r = $this->volcadoSqlTidb($db, static fn (string $s) => fwrite($fh, $s), 'mysql -h <host> -u <usuario> -p <base> < este_archivo.sql');
+        } catch (Throwable $e) {
+            fclose($fh);
+            @unlink($archivo);
+            throw $e;
+        } finally {
+            $db->close();
+        }
+        fclose($fh);
+
+        return ['archivo' => $archivo, 'nombre' => 'respaldo_tidb_' . date('Ymd_His') . '.sql'] + $r;
+    }
+
+    /** Escribe CREATE TABLE + INSERT de todas las tablas de la app, por lotes. */
+    private function volcadoSqlTidb(BaseConnection $db, callable $escribir, string $comoRestaurar): array
+    {
         $origen = $db->getDatabase();
-        $gz     = gzopen($archivo, 'wb6') ?: throw new RuntimeException('No se pudo crear ' . $archivo);
-        gzwrite($gz, "-- Respaldo de TiDB `{$origen}` · " . date(DATE_ATOM) . "\n-- Restaurar: mysql ... {$origen} < tidb.sql (descomprimido)\n"
+        $escribir("-- Respaldo de TiDB `{$origen}` · " . date(DATE_ATOM) . "\n-- Restaurar: {$comoRestaurar}\n"
             . "SET FOREIGN_KEY_CHECKS=0;\n\n");
-        $filas = 0;
+        $filas  = 0;
         $tablas = $this->tablasTidb($db, $origen);
+        // Una sola consulta para todas las llaves primarias: con TiDB en la nube
+        // cada viaje cuenta, y information_schema es lento.
+        $pks = array_column($db->query("SELECT TABLE_NAME AS t, MIN(COLUMN_NAME) AS c FROM information_schema.KEY_COLUMN_USAGE
+            WHERE TABLE_SCHEMA = ? AND CONSTRAINT_NAME = 'PRIMARY' AND ORDINAL_POSITION = 1 GROUP BY TABLE_NAME", [$origen])->getResultArray(), 'c', 't');
         foreach ($tablas as $t) {
             $create = $db->query("SHOW CREATE TABLE `{$t}`")->getRowArray();
-            gzwrite($gz, "DROP TABLE IF EXISTS `{$t}`;\n" . array_values($create)[1] . ";\n");
-            $pk = $this->llavePrimaria($db, $origen, $t);
-            for ($offset = 0; ; $offset += self::LOTE) {
-                $rows = $db->query("SELECT * FROM `{$t}`" . ($pk ? " ORDER BY `{$pk}`" : '') . ' LIMIT ' . self::LOTE . ' OFFSET ' . $offset)->getResultArray();
+            $escribir("DROP TABLE IF EXISTS `{$t}`;\n" . array_values($create)[1] . ";\n");
+            $pk = $pks[$t] ?? null;
+            for ($offset = 0; ; $offset += self::LOTE_SQL) {
+                $rows = $db->query("SELECT * FROM `{$t}`" . ($pk ? " ORDER BY `{$pk}`" : '') . ' LIMIT ' . self::LOTE_SQL . ' OFFSET ' . $offset)->getResultArray();
                 if (! $rows) {
                     break;
                 }
                 $cols = '`' . implode('`,`', array_keys($rows[0])) . '`';
                 $vals = array_map(fn ($r) => '(' . implode(',', array_map(fn ($v) => $v === null ? 'NULL' : $db->escape($v), $r)) . ')', $rows);
-                gzwrite($gz, "INSERT INTO `{$t}` ({$cols}) VALUES\n" . implode(",\n", $vals) . ";\n");
+                $escribir("INSERT INTO `{$t}` ({$cols}) VALUES\n" . implode(",\n", $vals) . ";\n");
                 $filas += count($rows);
             }
-            gzwrite($gz, "\n");
+            $escribir("\n");
         }
-        gzwrite($gz, "SET FOREIGN_KEY_CHECKS=1;\n");
-        gzclose($gz);
-        $db->close();
+        $escribir("SET FOREIGN_KEY_CHECKS=1;\n");
 
-        return ['ubicacion' => basename(dirname($archivo)) . '/tidb.sql.gz', 'tablas' => count($tablas), 'registros' => $filas, 'bytes' => filesize($archivo)];
+        return ['tablas' => count($tablas), 'registros' => $filas];
     }
 
     private function volcarMongo(string $carpeta): array

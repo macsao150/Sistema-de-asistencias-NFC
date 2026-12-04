@@ -1,0 +1,23 @@
+# =====================================================================
+#  CompreFace REAL junto a la app local, usando las bases en la nube
+#  (TiDB Cloud y MongoDB Atlas, las mismas que usa Render).
+#
+#    docker compose -f docker-compose.yml -f docker-compose.compreface.yml up -d --build
+#
+#  Panel de CompreFace: http://localhost:8000  (crea la aplicación y un
+#  servicio de Recognition; su API key va en COMPREFACE_API_KEY del .env).
+#  En .env:  COMPREFACE_URL=http://compreface:80
+#  Requiere ~4 GB de RAM libres para Docker y un procesador con AVX.
+# =====================================================================
+services:
+  compreface:
+    image: exadel/compreface:1.2.0
+    restart: unless-stopped
+    ports: ["8000:80"]
+    volumes: [compreface-db:/var/lib/postgresql/data]
+
+  backend:
+    depends_on: [compreface]
+
+volumes:
+  compreface-db:

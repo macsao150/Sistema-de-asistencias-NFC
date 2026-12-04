@@ -7,6 +7,7 @@
  */
 import { api, sesion } from "./api.js";
 import { estado } from "./estado.js";
+import { TZ } from "./zona.js";
 import { tiempoReal } from "./realtime.js";
 import {
   esc,
@@ -112,54 +113,14 @@ export function navegar(ruta) {
   location.hash = "#/" + ruta;
 }
 
-// ------------------------------------------------------------------ menú lateral
-// En computadora el botón ☰ contrae el menú a solo íconos (y se recuerda la
-// preferencia en este navegador); en celular lo abre y cierra encima del contenido.
-const CLAVE_MENU = "asistencias.menu-colapsado";
-function menuColapsado() {
-  try {
-    return localStorage.getItem(CLAVE_MENU) === "1";
-  } catch {
-    return false;
-  }
-}
-function alternarMenu() {
-  if (window.matchMedia("(max-width: 991px)").matches) {
-    document.getElementById("sidebar").classList.toggle("abierta");
-    return;
-  }
-  const app = document.getElementById("app");
-  const colapsado = app.classList.toggle("menu-colapsado");
-  try {
-    localStorage.setItem(CLAVE_MENU, colapsado ? "1" : "0");
-  } catch {
-    /* modo privado */
-  }
-}
-
-// En celular, tocar fuera del menú abierto lo cierra.
-document.addEventListener("click", (e) => {
-  const sb = document.getElementById("sidebar");
-  if (
-    sb?.classList.contains("abierta") &&
-    !sb.contains(e.target) &&
-    !e.target.closest("#btn-menu")
-  )
-    sb.classList.remove("abierta");
-});
-
 // ------------------------------------------------------------------ layout
 function pintarLayout(u) {
-  const item = ([r, i, t]) => {
-    if (!RUTAS[r][3].includes(u.rol)) return "";
-    const texto =
-      t === "Asistencia en vivo" && u.rol === "profesor"
-        ? "Mi clase en vivo"
-        : t;
-    return `<a href="#/${r}" data-ruta="${r}" title="${texto}"><i class="bi ${i}"></i><span>${texto}</span></a>`;
-  };
+  const item = ([r, i, t]) =>
+    RUTAS[r][3].includes(u.rol)
+      ? `<a href="#/${r}" data-ruta="${r}"><i class="bi ${i}"></i><span>${t === "Asistencia en vivo" && u.rol === "profesor" ? "Mi clase en vivo" : t}</span></a>`
+      : "";
   document.getElementById("raiz").innerHTML = `
-    <div class="app ${menuColapsado() ? "menu-colapsado" : ""}" id="app">
+    <div class="app">
       <aside class="sidebar" id="sidebar">
         <div class="marca"><img src="img/logo.svg" alt="" class="marca-logo"><div><div class="nombre">asistencias</div><div class="sub">CONTROL ESCOLAR · NFC</div></div></div>
         <div class="nav-titulo">Principal</div>
@@ -202,7 +163,8 @@ function pintarLayout(u) {
     </div>`;
   document.getElementById("btn-salir").onclick = salir;
   document.getElementById("btn-contrasena").onclick = cambiarContrasena;
-  document.getElementById("btn-menu").onclick = alternarMenu;
+  document.getElementById("btn-menu").onclick = () =>
+    document.getElementById("sidebar").classList.toggle("abierta");
   document.getElementById("btn-avisos").onclick = () =>
     import("./vistas/admin.js").then((m) => m.panelAvisos());
   estado.pintar();
@@ -355,7 +317,7 @@ window.addEventListener("tiempo-real", (e) => {
   const el = document.getElementById("pie-sync");
   if (el)
     el.textContent = e.detail.conectado
-      ? `Sincronizado a las ${new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Mexico_City" })} · Las lecturas NFC se actualizan automáticamente.`
+      ? `Sincronizado a las ${new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TZ })} · Las lecturas NFC se actualizan automáticamente.`
       : "Actualización en vivo pausada: consultando cada 10 s.";
 });
 tiempoReal.escuchar("global", (m) => {

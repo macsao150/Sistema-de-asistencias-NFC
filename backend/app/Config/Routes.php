@@ -28,6 +28,7 @@ $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function (R
         $r->post('eventos', 'EstacionController::eventos');
         $r->post('heartbeat', 'EstacionController::heartbeat');
         $r->post('lectura-registro', 'EstacionController::lecturaRegistro');
+        $r->get('ultimo-resultado', 'EstacionController::ultimoResultado');
     });
 
     // ---------------- Cualquier usuario autenticado
@@ -109,6 +110,7 @@ $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function (R
         $r->put('configuracion', 'ConfiguracionController::guardar');
 
         $r->get('respaldos', 'RespaldosController::index');
+        $r->get('respaldos/descargar.sql', 'RespaldosController::descargarSql');
         $r->post('respaldos', 'RespaldosController::crear');
     });
 });

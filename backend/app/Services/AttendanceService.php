@@ -47,6 +47,7 @@ class AttendanceService
         'grupo_incorrecto'    => 'El alumno no pertenece al grupo que tiene clase en este salón.',
         'rostro_no_coincide'  => 'El rostro no corresponde al dueño de la tarjeta.',
         'rostro_no_concluyente' => 'No se pudo confirmar el rostro. Intenta de nuevo mirando a la cámara.',
+        'matricula_no_encontrada' => 'No hay ningún alumno con esa matrícula.',
     ];
 
     private CompreFaceClient $facial;
@@ -59,12 +60,16 @@ class AttendanceService
     /**
      * Punto de entrada para POST /api/estacion/eventos.
      *
-     * @param array $e {identificador_unico, uid, dispositivo, sensor_id?, marca_tiempo, imagen_base64?, intensidad_senal?, tipo_movimiento?, origen?}
+     * @param array $e {identificador_unico, uid|matricula, dispositivo, sensor_id?, marca_tiempo, imagen_base64?, intensidad_senal?, tipo_movimiento?, origen?}
+     *                 Con "matricula" (sin uid) el alumno se identifica por su matrícula: es el
+     *                 respaldo cuando falla su tarjeta o su rostro. Queda con evidencia "matricula"
+     *                 y genera una alerta para que prefectura lo revise.
      * @return array{http:int, cuerpo:array}
      */
     public function procesarEventoEstacion(array $e): array
     {
-        $e['uid']        = self::normalizarUid($e['uid']);
+        $e['matricula']  = isset($e['matricula']) ? trim((string) $e['matricula']) : '';
+        $e['uid']        = $e['matricula'] === '' ? self::normalizarUid((string) ($e['uid'] ?? '')) : null;
         $ts              = self::fecha($e['marca_tiempo']);
         $eventoId        = EvidenceStore::idDeterminista($e['identificador_unico']);
         $imagen          = ! empty($e['imagen_base64']) ? base64_decode($e['imagen_base64'], true) : null;
@@ -118,21 +123,29 @@ class AttendanceService
         }
         $d['sensor_id'] = (int) $sensor['sensor_id'];
 
-        // Tarjeta y alumno
-        $tarjeta = $db->table('tarjeta_nfc')->where('uid', $e['uid'])->get()->getRowArray();
-        if (! $tarjeta || $tarjeta['alumno_id'] === null) {
-            $d['motivo_rechazo'] = 'tarjeta_no_asignada';
-            $d['alerta']         = ['tipo' => 'tarjeta_no_asignada', 'mensaje' => "Tarjeta {$e['uid']} no asignada usada en {$e['dispositivo']}"];
+        // Alumno: por su tarjeta o, como respaldo, por su matrícula
+        $porMatricula = ! empty($e['matricula']);
+        if ($porMatricula) {
+            $alumno = $db->table('alumno')->where('matricula', $e['matricula'])->get()->getRowArray();
+            if (! $alumno) {
+                return ['motivo_rechazo' => 'matricula_no_encontrada'] + $d;
+            }
+        } else {
+            $tarjeta = $db->table('tarjeta_nfc')->where('uid', $e['uid'])->get()->getRowArray();
+            if (! $tarjeta || $tarjeta['alumno_id'] === null) {
+                $d['motivo_rechazo'] = 'tarjeta_no_asignada';
+                $d['alerta']         = ['tipo' => 'tarjeta_no_asignada', 'mensaje' => "Tarjeta {$e['uid']} no asignada usada en {$e['dispositivo']}"];
 
-            return $d;
-        }
-        if (! $tarjeta['activa']) {
-            $d['motivo_rechazo'] = 'tarjeta_bloqueada';
-            $d['alerta']         = ['tipo' => 'tarjeta_bloqueada', 'mensaje' => "Tarjeta bloqueada {$e['uid']} usada en {$e['dispositivo']}"];
+                return $d;
+            }
+            if (! $tarjeta['activa']) {
+                $d['motivo_rechazo'] = 'tarjeta_bloqueada';
+                $d['alerta']         = ['tipo' => 'tarjeta_bloqueada', 'mensaje' => "Tarjeta bloqueada {$e['uid']} usada en {$e['dispositivo']}"];
 
-            return $d;
+                return $d;
+            }
+            $alumno = $db->table('alumno')->where('alumno_id', $tarjeta['alumno_id'])->get()->getRowArray();
         }
-        $alumno = $db->table('alumno')->where('alumno_id', $tarjeta['alumno_id'])->get()->getRowArray();
         $d['alumno'] = $alumno ? ['alumno_id' => (int) $alumno['alumno_id'], 'nombre' => $alumno['nombre'], 'matricula' => $alumno['matricula']] : null;
         if (! $alumno || ! $alumno['activo']) {
             return ['motivo_rechazo' => 'alumno_inactivo'] + $d;
@@ -168,13 +181,13 @@ class AttendanceService
         $tolerancia = $sensor['tolerancia_minutos'] !== null ? (int) $sensor['tolerancia_minutos'] : (int) $horario['tolerancia_minutos'];
         $limite     = new DateTimeImmutable($ts->format('Y-m-d') . ' ' . $horario['hora_inicio'], $ts->getTimezone());
         $estado     = $ts <= $limite->modify("+{$tolerancia} minutes") ? 'presente' : 'retardo';
-        $evidencia  = $facial['resultado'] === 'coincide' ? 'nfc_facial' : 'nfc_pendiente_facial';
+        $evidencia  = $porMatricula ? 'matricula' : ($facial['resultado'] === 'coincide' ? 'nfc_facial' : 'nfc_pendiente_facial');
 
         // ¿Ya tenía asistencia en esta sesión?
         $existente = $db->table('asistencia')->where(['alumno_id' => $alumno['alumno_id'], 'sesion_id' => $sesion])->get()->getRowArray();
         $fila = [
             'alumno_id' => (int) $alumno['alumno_id'], 'sesion_id' => $sesion, 'evento_id' => $eventoId,
-            'estado' => $estado, 'registro_manual' => 0, 'verificado_nfc' => 1,
+            'estado' => $estado, 'registro_manual' => 0, 'verificado_nfc' => $porMatricula ? 0 : 1,
             'verificado_facial' => $facial['resultado'] === 'coincide' ? 1 : 0, 'evidencia' => $evidencia,
             'fecha_hora_registro' => $ts->format('Y-m-d H:i:s'),
         ];
@@ -204,6 +217,10 @@ class AttendanceService
 
                 throw $ex;
             }
+        }
+
+        if ($porMatricula) {
+            $d['alerta'] = ['tipo' => 'registro_matricula', 'mensaje' => "Asistencia de {$alumno['nombre']} ({$alumno['matricula']}) registrada con matrícula en {$e['dispositivo']}: revisar"];
         }
 
         return ['resultado' => $estado === 'presente' ? 'valida' : 'retardo', 'estado' => $estado, 'evidencia' => $evidencia] + $d;
@@ -374,7 +391,8 @@ class AttendanceService
         return [
             '_id'                 => $eventoId,
             'identificador_unico' => $e['identificador_unico'],
-            'uid_tarjeta'         => $e['uid'],
+            'uid_tarjeta'         => $e['uid'] ?? null,
+            'matricula'           => ($e['matricula'] ?? '') !== '' ? $e['matricula'] : null,
             'sensor_id'           => $e['sensor_id'] ?? null,
             'dispositivo'         => $e['dispositivo'],
             'marca_tiempo'        => $ts->format(DATE_ATOM),
