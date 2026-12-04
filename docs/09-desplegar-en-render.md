@@ -157,3 +157,52 @@ opciones:
 | No puedo entrar con el administrador inicial | Mira en Logs si dice "creado" o "Ya existe un administrador". Si ya había uno (por ejemplo, de los datos demo), entra con esa cuenta |
 | "Build failed" | Abre el log de la construcción. Debe usar `deploy/render/Dockerfile` con contexto `.` |
 | Los avisos en vivo no llegan | Recarga la página. El tiempo real va por `/ws` en la misma URL; Render admite WebSocket |
+
+## 9.10 Probar en local sin dejar Render
+
+Render y tu computadora pueden funcionar **al mismo tiempo** con las mismas bases
+(TiDB Cloud y MongoDB Atlas). En local además puedes usar la cámara y CompreFace,
+que no caben en Render.
+
+**App local**
+
+1. En el `.env` de la raíz (el local, no el de Render) deja `TIDB_*` y `MONGO_URI`
+   apuntando a la nube, y `APP_TIMEZONE=America/Mazatlan`.
+2. Para reconocimiento facial real, agrega:
+   ```
+   COMPREFACE_URL=http://compreface:80
+   COMPREFACE_API_KEY=<api key del servicio de Recognition>
+   ```
+3. Levanta todo:
+   ```
+   docker compose -f docker-compose.yml -f docker-compose.compreface.yml up -d --build
+   ```
+   La app queda en <http://localhost:8080>, el simulador en
+   <http://localhost:8080/simulador/> y CompreFace en <http://localhost:8000>
+   (la primera vez crea ahí una cuenta, una aplicación y un servicio **Recognition**,
+   y copia su API key al `.env`; luego `docker compose ... up -d` otra vez).
+4. Registra los rostros en la app: **Alumnos › ficha › Tomar o subir foto**.
+
+**Estación con dos configuraciones**
+
+La estación lee `station/.env` (Render). Para local, crea otra:
+
+```
+copy .env .env.local
+```
+
+y en `station/.env.local` cambia:
+
+```
+API_URL=http://localhost:8080/api
+STATION_KEY=<llave de "Ver llave" en el panel LOCAL>
+CAMERA_INDEX=0
+QUEUE_PATH=C:\asistencia-estacion\cola-local.sqlite3
+```
+
+La llave es distinta porque el `STATION_SECRET` local no es el de Render.
+
+- Contra Render: `py -3.12 -m estacion -v`
+- Contra local: `py -3.12 -m estacion -v --env .env.local`
+
+`station/.env.local` está en `.gitignore`: no se sube a GitHub.

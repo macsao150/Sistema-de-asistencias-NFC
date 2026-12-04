@@ -1,6 +1,6 @@
 /** 11 · Sensores y 12 · Configurar sensor. La telemetría depende de MongoDB/caché. */
 import { api } from '../api.js';
-import { esc, kpi, dos, vacio, opciones, alEnviar, toast, modal, cerrarModal, hora, fechaCorta } from '../ui.js';
+import { esc, kpi, dos, vacio, opciones, alEnviar, toast, modal, cerrarModal, hora, fechaCorta, avisarError } from '../ui.js';
 
 export async function lista({ cont, usuario }) {
   const { sensores, telemetria_disponible } = await api('/sensores');
@@ -25,7 +25,8 @@ export async function lista({ cont, usuario }) {
         <div class="small mt-3">${s.tipo === 'registro' ? 'Registro de tarjetas' : esc(s.clase_actual || 'Sin clase en curso')}</div>
         <div class="small text-secundario">Última comunicación: ${s.ultimo_latido ? `${fechaCorta(s.ultimo_latido)} · ${hora(s.ultimo_latido)}` : 'sin datos'}</div>
         ${s.cola_pendiente ? `<div class="small mt-1" style="color:var(--c-warn)"><i class="bi bi-hourglass-split"></i> ${s.cola_pendiente} lecturas en cola local</div>` : ''}
-        ${admin ? `<a class="d-inline-block small mt-3" href="#/sensores/${s.sensor_id}"><i class="bi bi-sliders"></i> Configurar sensor</a>` : ''}
+        ${admin ? `<div class="d-flex gap-3 mt-3 small"><a href="#/sensores/${s.sensor_id}"><i class="bi bi-sliders"></i> Configurar sensor</a>
+          <button class="btn-link-app" data-llave="${s.sensor_id}" data-requiere="tidb"><i class="bi bi-key"></i> Ver llave</button></div>` : ''}
       </div></div>`).join('') || vacio('No hay sensores registrados.')}</div>`;
 
   cont.querySelectorAll('[data-inc]').forEach((b) => b.onclick = () => {
@@ -35,6 +36,17 @@ export async function lista({ cont, usuario }) {
       <b>Estado de conexión:</b> Sin conexión${s.ultimo_latido ? ' desde las ' + hora(s.ultimo_latido) : ''}</p>
       <p class="text-secundario">Recomendación: revisa la alimentación y la conexión de red del equipo. Mientras tanto la estación guarda las lecturas en su cola local y las enviará al reconectarse; el docente puede usar el registro manual.</p></div>
       <div class="modal-footer"><a class="btn btn-light" href="#/registro-manual" data-bs-dismiss="modal">Registrar asistencia manual</a><button class="btn btn-primary" data-bs-dismiss="modal">Cerrar</button></div>`);
+  });
+  const mostrarLlave = (id, llave) => modal(`<div class="modal-header"><h5 class="modal-title">Llave de la estación</h5></div><div class="modal-body small">
+        <p>Configura la estación con estos valores (archivo <code>station/.env</code>):</p>
+        <pre class="bg-light p-3 rounded mono" style="white-space:pre-wrap;word-break:break-all">STATION_ID=${esc(id)}\nSTATION_KEY=${esc(llave)}</pre>
+        <p class="text-secundario mb-0">Puedes volver a consultarla aquí cuando la necesites. No la compartas fuera de la institución.</p></div>
+        <div class="modal-footer"><button class="btn btn-primary" data-bs-dismiss="modal">Entendido</button></div>`);
+  cont.querySelectorAll('[data-llave]').forEach((b) => b.onclick = async () => {
+    try {
+      const r = await api(`/sensores/${b.dataset.llave}/llave`);
+      mostrarLlave(r.identificador_dispositivo, r.llave_estacion);
+    } catch (e) { avisarError(e); }
   });
   cont.querySelector('#btn-nuevo')?.addEventListener('click', async () => {
     const salones = await api('/catalogos/salones');
@@ -47,12 +59,8 @@ export async function lista({ cont, usuario }) {
     alEnviar(c.querySelector('#f-sensor'), async (d) => {
       const r = await api('/sensores', { metodo: 'POST', datos: d });
       cerrarModal();
-      modal(`<div class="modal-header"><h5 class="modal-title">Sensor registrado</h5></div><div class="modal-body small">
-        <p>Configura la estación con estos valores (archivo <code>station/.env</code>):</p>
-        <pre class="bg-light p-3 rounded mono">STATION_ID=${esc(d.identificador_dispositivo.toUpperCase())}\nSTATION_KEY=${esc(r.llave_estacion)}</pre>
-        <p class="text-secundario mb-0">La llave también puede generarse con <code>php spark estacion:llave ${esc(d.identificador_dispositivo.toUpperCase())}</code>.</p></div>
-        <div class="modal-footer"><button class="btn btn-primary" data-bs-dismiss="modal">Entendido</button></div>`);
-      lista({ cont, usuario });
+      await lista({ cont, usuario });
+      mostrarLlave(d.identificador_dispositivo.toUpperCase(), r.llave_estacion);
     });
   });
 }

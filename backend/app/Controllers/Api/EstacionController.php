@@ -43,7 +43,7 @@ class EstacionController extends BaseApiController
     }
 
     /**
-     * POST /api/estacion/eventos — lectura NFC + foto.
+     * POST /api/estacion/eventos — lectura NFC + foto, o matrícula como respaldo.
      * 200 = procesado (ver "resultado"), 202 = aceptado pendiente de consolidar,
      * 503 = no se pudo guardar en ninguna base: la estación debe conservarlo y reintentar.
      */
@@ -51,12 +51,18 @@ class EstacionController extends BaseApiController
     {
         $d = $this->validar($this->datos(), [
             'identificador_unico' => 'required|max_length[100]',
-            'uid'                 => 'required|max_length[100]',
+            'uid'                 => 'required_without[matricula]|max_length[100]',
+            'matricula'           => 'required_without[uid]|max_length[30]',
             'marca_tiempo'        => 'required|valid_date',
         ]);
         $d['dispositivo'] = Contexto::$estacion;
 
         $r = (new AttendanceService())->procesarEventoEstacion($d);
+
+        // Último resultado de esta estación: lo muestra el simulador de pantalla (/simulador/).
+        cache()->save('resultado_estacion_' . md5(Contexto::$estacion), $r['cuerpo'] + [
+            'recibido' => date(DATE_ATOM), 'por_matricula' => ! empty($d['matricula']),
+        ], 300);
 
         return $this->ok($r['cuerpo'], $r['http']);
     }
@@ -108,5 +114,17 @@ class EstacionController extends BaseApiController
         Publisher::publicar('global', 'lectura_registro', $lectura);
 
         return $this->ok(['ok' => true]);
+    }
+
+    /**
+     * GET /api/estacion/ultimo-resultado — el último resultado que recibió esta
+     * estación (de la tarjeta real o de una matrícula). Lo consulta la pantalla
+     * del simulador para mostrarle al alumno si su asistencia quedó o no.
+     */
+    public function ultimoResultado()
+    {
+        $r = cache('resultado_estacion_' . md5(Contexto::$estacion));
+
+        return $this->ok($r ? $r + ['hace_segundos' => max(0, time() - strtotime($r['recibido']))] : ['sin_lecturas' => true]);
     }
 }

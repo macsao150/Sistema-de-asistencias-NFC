@@ -68,7 +68,8 @@ class ReconciliationService
         }
         // En la reconciliación no se puede pedir al alumno que reintente.
         $e = [
-            'identificador_unico' => $doc['identificador_unico'], 'uid' => $doc['uid_tarjeta'],
+            'identificador_unico' => $doc['identificador_unico'], 'uid' => $doc['uid_tarjeta'] ?? null,
+            'matricula' => $doc['matricula'] ?? null,
             'dispositivo' => $doc['dispositivo'], 'sensor_id' => $doc['sensor_id'] ?? null,
             'marca_tiempo' => $doc['marca_tiempo'], 'intensidad_senal' => $doc['intensidad_senal'] ?? null,
             'tipo_movimiento' => $doc['tipo_movimiento'] ?? 'entrada', 'origen' => 'reconciliacion',
