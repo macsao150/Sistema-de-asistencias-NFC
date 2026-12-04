@@ -66,6 +66,25 @@ button { font: inherit; cursor: pointer; }
 .clase { font-size: 18px; color: var(--texto-2); margin: 0; }
 .clase b { color: var(--texto); }
 
+.camara-estado { font-size: 14px; color: var(--texto-2); margin: 14px 0 0; }
+.camara-estado:empty { display: none; }
+.camara-estado.mal { color: var(--error); }
+
+/* Rostro */
+.estado-rostro { text-align: center; width: min(640px, 100%); animation: entrar .3s var(--curva); }
+.estado-rostro h1 { font-size: clamp(28px, 4vw, 44px); margin: 0 0 8px; font-weight: 800; letter-spacing: -.5px; }
+.marco-camara {
+  position: relative; margin: 22px auto 0; width: min(100%, calc((100vh - 330px) * 4 / 3)); min-width: 280px; aspect-ratio: 4 / 3; border-radius: 28px; overflow: hidden;
+  background: var(--noche); border: 4px solid var(--primario); box-shadow: 0 18px 40px rgba(31, 21, 71, .18);
+}
+.marco-camara video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+.cuenta-rostro {
+  position: absolute; right: 16px; top: 16px; width: 72px; height: 72px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--primario); color: #fff; font-size: 38px; font-weight: 800;
+}
+.cuenta-rostro:empty { display: none; }
+.marco-camara.flash::after { content: ""; position: absolute; inset: 0; background: #fff; animation: flash .35s ease-out forwards; }
+
 /* Resultado */
 .resultado {
   width: min(760px, 100%); text-align: center; padding: 44px 32px 0; border-radius: 28px;
@@ -129,7 +148,7 @@ button { font: inherit; cursor: pointer; }
 .ventana h2 { margin: 0 0 6px; font-size: 24px; }
 .ventana-sub { margin: 0 0 18px; color: var(--texto-2); line-height: 1.45; }
 .ventana label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 6px; }
-.ventana input:not(.campo-matricula) {
+.ventana input:not(.campo-matricula):not([type="checkbox"]) {
   width: 100%; padding: 12px 14px; border: 1px solid var(--borde); border-radius: 10px; font: inherit; font-size: 16px;
 }
 .ventana input:focus { outline: 2px solid var(--primario); outline-offset: 1px; }
@@ -145,11 +164,14 @@ button { font: inherit; cursor: pointer; }
 .teclado button:hover { background: var(--primario-suave); }
 .ventana-botones { display: flex; gap: 10px; margin-top: 18px; }
 .ventana-botones .btn-grande { flex: 1; font-size: 16px; padding: 14px 12px; }
+.ventana label.casilla { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; margin-top: 16px; line-height: 1.35; }
+.ventana label.casilla input { width: 18px; height: 18px; flex: none; margin: 1px 0 0; accent-color: var(--primario); }
 .aviso-local { font-size: 13px; color: var(--texto-2); margin: 12px 0 0; }
 .error-config { color: var(--error); font-weight: 600; margin: 12px 0 0; }
 
 @keyframes entrar { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+@keyframes flash { from { opacity: .9; } to { opacity: 0; } }
 @keyframes onda { 0% { opacity: .55; transform: scale(.92); } 100% { opacity: 0; transform: scale(1.18); } }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; } }
 
@@ -159,6 +181,7 @@ button { font: inherit; cursor: pointer; }
   .reloj { font-size: 20px; }
   .marca-titulo { font-size: 15px; }
   .barra-der { gap: 10px; }
+  .marco-camara { border-radius: 20px; }
   .anillo { width: 140px; height: 140px; font-size: 64px; }
   .pie { padding: 0 16px 16px; flex-direction: column; align-items: center; gap: 8px; }
   .prueba { position: static; text-align: center; }

@@ -26,6 +26,8 @@ class Config:
     heartbeat_seconds: int
     debounce_seconds: float
     ca_bundle: str | None
+    rostro_en_simulador: bool = False
+    espera_rostro_seconds: float = 25.0
 
     @property
     def timeout(self) -> tuple[float, float]:
@@ -61,4 +63,6 @@ def cargar(archivo_env: str | None = None) -> Config:
         heartbeat_seconds=int(os.getenv("HEARTBEAT_SECONDS", "30")),
         debounce_seconds=float(os.getenv("DEBOUNCE_SECONDS", "3")),
         ca_bundle=os.getenv("CA_BUNDLE", "").strip() or None,
+        rostro_en_simulador=os.getenv("ROSTRO_EN_SIMULADOR", "0").strip() == "1",
+        espera_rostro_seconds=float(os.getenv("ESPERA_ROSTRO_SECONDS", "25")),
     )

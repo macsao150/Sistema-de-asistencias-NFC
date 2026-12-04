@@ -15,6 +15,8 @@
   Se identifica como una estación (ID + llave) y:
     - muestra al alumno el resultado de cada lectura de la tarjeta real
       (lo lee de GET /api/estacion/ultimo-resultado), y
+    - toma la foto del rostro con la cámara del navegador cuando la estación
+      corre con ROSTRO_EN_SIMULADOR=1 (GET /api/estacion/lectura-pendiente), y
     - le permite registrarse con su matrícula si falla la tarjeta o el rostro
       (POST /api/estacion/eventos con "matricula").
 -->
@@ -41,6 +43,17 @@
         <div class="anillo"><i class="bi bi-credit-card-2-front"></i></div>
         <h1>Acerca tu credencial al lector</h1>
         <p class="clase" id="clase-actual">Consultando la clase de este salón…</p>
+        <p class="camara-estado" id="camara-estado"></p>
+      </section>
+
+      <!-- Rostro: después de leer la tarjeta -->
+      <section class="estado-rostro oculto" id="rostro" aria-live="assertive">
+        <h1 id="rostro-titulo">Mira a la cámara</h1>
+        <p class="clase" id="rostro-sub">Tarjeta leída. Quédate quieto un momento.</p>
+        <div class="marco-camara">
+          <video id="video" autoplay muted playsinline></video>
+          <div class="cuenta-rostro" id="cuenta-rostro">3</div>
+        </div>
       </section>
 
       <!-- Resultado -->
@@ -104,6 +117,7 @@
       <input id="cfg-llave" type="password" required>
       <label for="cfg-api">Dirección de la API</label>
       <input id="cfg-api" placeholder="/api">
+      <label class="casilla"><input type="checkbox" id="cfg-camara"> Tomar la foto del rostro con la cámara de esta computadora</label>
       <p class="aviso-local">La llave se guarda solo en este navegador. Usa este simulador en una computadora de confianza.</p>
       <p class="error-config oculto" id="cfg-error"></p>
       <div class="ventana-botones">

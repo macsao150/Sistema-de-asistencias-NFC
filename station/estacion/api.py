@@ -57,6 +57,19 @@ class ApiEstacion:
     def lectura_registro(self, uid: str) -> Respuesta:
         return self._post("/estacion/lectura-registro", {"uid": uid})
 
+    def lectura_pendiente(self, datos: dict) -> Respuesta:
+        """Avisa al simulador de pantalla que hay una tarjeta esperando la foto del rostro."""
+        return self._post("/estacion/lectura-pendiente", datos)
+
+    def lectura_sin_tomar(self, identificador: str) -> bool:
+        """True si el simulador NO tomó la lectura pendiente (o no se pudo saber)."""
+        try:
+            r = self.s.get(self.cfg.api_url + "/estacion/lectura-pendiente",
+                           params={"identificador": identificador}, timeout=self.cfg.timeout)
+            return bool(r.json().get("pendiente")) if r.ok else True
+        except (requests.RequestException, ValueError):
+            return True
+
     def config(self) -> dict | None:
         try:
             r = self.s.get(self.cfg.api_url + "/estacion/config", timeout=self.cfg.timeout)

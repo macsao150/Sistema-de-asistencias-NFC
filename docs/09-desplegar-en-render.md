@@ -196,11 +196,17 @@ y en `station/.env.local` cambia:
 ```
 API_URL=http://localhost:8080/api
 STATION_KEY=<llave de "Ver llave" en el panel LOCAL>
-CAMERA_INDEX=0
+CAMERA_INDEX=
+ROSTRO_EN_SIMULADOR=1
 QUEUE_PATH=C:\asistencia-estacion\cola-local.sqlite3
 ```
 
 La llave es distinta porque el `STATION_SECRET` local no es el de Render.
+
+Con `ROSTRO_EN_SIMULADOR=1` la foto del rostro la toma el **simulador** con la
+cámara de la computadora (por eso `CAMERA_INDEX` va vacío: la cámara no puede
+estar abierta en dos programas). Si prefieres que la estación tome la foto ella
+misma, deja `ROSTRO_EN_SIMULADOR=0` y `CAMERA_INDEX=0`. Ver 7.7.
 
 - Contra Render: `py -3.12 -m estacion -v`
 - Contra local: `py -3.12 -m estacion -v --env .env.local`

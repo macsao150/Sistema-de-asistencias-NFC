@@ -29,6 +29,8 @@ $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function (R
         $r->post('heartbeat', 'EstacionController::heartbeat');
         $r->post('lectura-registro', 'EstacionController::lecturaRegistro');
         $r->get('ultimo-resultado', 'EstacionController::ultimoResultado');
+        $r->post('lectura-pendiente', 'EstacionController::lecturaPendiente');
+        $r->get('lectura-pendiente', 'EstacionController::tomarLecturaPendiente');
     });
 
     // ---------------- Cualquier usuario autenticado

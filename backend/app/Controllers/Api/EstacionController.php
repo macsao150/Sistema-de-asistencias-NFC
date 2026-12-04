@@ -127,4 +127,46 @@ class EstacionController extends BaseApiController
 
         return $this->ok($r ? $r + ['hace_segundos' => max(0, time() - strtotime($r['recibido']))] : ['sin_lecturas' => true]);
     }
+
+    /**
+     * POST /api/estacion/lectura-pendiente — modo "rostro en el simulador"
+     * (ROSTRO_EN_SIMULADOR=1 en la estación). La estación solo avisa qué tarjeta
+     * se leyó; el simulador de pantalla toma la foto con su cámara y envía el
+     * evento completo. Si nadie la toma, la estación la envía sola sin foto.
+     */
+    public function lecturaPendiente()
+    {
+        $d = $this->validar($this->datos(), [
+            'identificador_unico' => 'required|max_length[100]',
+            'uid'                 => 'required|max_length[100]',
+            'marca_tiempo'        => 'required|valid_date',
+        ]);
+        cache()->save('lectura_pendiente_' . md5(Contexto::$estacion), [
+            'identificador_unico' => $d['identificador_unico'],
+            'uid'                 => AttendanceService::normalizarUid($d['uid']),
+            'marca_tiempo'        => $d['marca_tiempo'],
+            'sensor_id'           => $d['sensor_id'] ?? null,
+            'recibido'            => date(DATE_ATOM),
+        ], 60);
+
+        return $this->ok(['ok' => true]);
+    }
+
+    /**
+     * GET /api/estacion/lectura-pendiente — el simulador la toma (y se borra).
+     * La estación también la consulta con ?identificador=… cuando se vence la
+     * espera: si sigue ahí, nadie tomó la foto y la estación la registra sin ella.
+     */
+    public function tomarLecturaPendiente()
+    {
+        $clave = 'lectura_pendiente_' . md5(Contexto::$estacion);
+        $l     = cache($clave);
+        $solo  = (string) ($this->request->getGet('identificador') ?? '');
+        if (! $l || ($solo !== '' && $l['identificador_unico'] !== $solo)) {
+            return $this->ok(['pendiente' => false]);
+        }
+        cache()->delete($clave);
+
+        return $this->ok(['pendiente' => true, 'hace_segundos' => max(0, time() - strtotime($l['recibido']))] + $l);
+    }
 }

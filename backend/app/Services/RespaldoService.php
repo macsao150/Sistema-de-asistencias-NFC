@@ -195,33 +195,24 @@ class RespaldoService
     }
 
     /**
-     * Genera un archivo .sql de TiDB para que la administración lo descargue y
-     * conserve una copia local. Se escribe en un archivo temporal (no en memoria)
-     * para que funcione aunque la base crezca. Quien llama debe borrar el archivo.
+     * Escribe el .sql de TiDB pieza por pieza con $escribir (la descarga lo envía
+     * al navegador conforme se genera, así ningún proxy corta por tiempo de espera).
+     * La conexión se abre ANTES de escribir nada: si TiDB no responde, la excepción
+     * llega a tiempo para contestar con el error JSON de siempre.
      *
-     * @return array{archivo:string, nombre:string, tablas:int, registros:int}
+     * @return callable(callable):array  función que hace el volcado
      */
-    public function archivoSqlParaDescargar(): array
+    public function preparaDescargaSql(): callable
     {
-        $db  = $this->conexionTidb();
-        $dir = WRITEPATH . 'tmp';
-        if (! is_dir($dir)) {
-            @mkdir($dir, 0775, true);
-        }
-        $archivo = tempnam($dir, 'tidb_') ?: throw new RuntimeException('No se pudo crear el archivo temporal.');
-        $fh      = fopen($archivo, 'wb') ?: throw new RuntimeException('No se pudo escribir el archivo temporal.');
-        try {
-            $r = $this->volcadoSqlTidb($db, static fn (string $s) => fwrite($fh, $s), 'mysql -h <host> -u <usuario> -p <base> < este_archivo.sql');
-        } catch (Throwable $e) {
-            fclose($fh);
-            @unlink($archivo);
-            throw $e;
-        } finally {
-            $db->close();
-        }
-        fclose($fh);
+        $db = $this->conexionTidb();
 
-        return ['archivo' => $archivo, 'nombre' => 'respaldo_tidb_' . date('Ymd_His') . '.sql'] + $r;
+        return function (callable $escribir) use ($db): array {
+            try {
+                return $this->volcadoSqlTidb($db, $escribir, 'mysql -h <host> -P 4000 -u <usuario> -p <base> < este_archivo.sql');
+            } finally {
+                $db->close();
+            }
+        };
     }
 
     /** Escribe CREATE TABLE + INSERT de todas las tablas de la app, por lotes. */

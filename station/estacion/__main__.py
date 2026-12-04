@@ -9,7 +9,9 @@ Estación de asistencia. Uso:
 
 Flujo en modo aula, por cada tarjeta:
   1. Lee el UID (se ignora la misma tarjeta dentro de DEBOUNCE_SECONDS).
-  2. Toma una foto (si hay cámara).
+  2. Toma una foto (si hay cámara). Con ROSTRO_EN_SIMULADOR=1 la foto la toma
+     la pantalla del simulador con la cámara del navegador; si no lo hace en
+     ESPERA_ROSTRO_SECONDS, la lectura se registra sin foto.
   3. Arma el evento con identificador único UID|ESTACION|marca_tiempo y lo
      guarda PRIMERO en la cola cifrada (nunca se pierde una lectura).
   4. Intenta enviar la cola en orden; muestra el resultado al alumno o, si no
@@ -138,10 +140,41 @@ def main(argv=None):
     threading.Thread(target=sync.bucle, daemon=True, name="sync").start()
     threading.Thread(target=latido, args=(api, cola, sync, lector, camara, cfg, sensor_id, parar), daemon=True, name="latido").start()
 
+    def registrar(evento: dict):
+        """Guarda el evento en la cola, intenta enviarlo y muestra el resultado."""
+        cola.agregar(evento)
+        sync.vaciar()
+        r = sync.ultimo_resultado.pop(evento["identificador_unico"], None)
+        if r is None or r.tipo == "reintentar" or r.tipo == "credenciales":
+            avisar("Lectura guardada. Se enviará en cuanto vuelva la conexión.", "aviso")
+        elif r.tipo == "pendiente":
+            avisar(r.cuerpo.get("mensaje") or "Lectura recibida; se confirmará en unos minutos.", "aviso")
+        elif r.tipo == "invalido":
+            avisar(r.cuerpo.get("mensaje") or "Lectura no válida.", "error")
+        else:
+            c = r.cuerpo
+            tipo = {"valida": "ok", "retardo": "ok", "duplicado": "ok", "reintentar": "aviso"}.get(c.get("resultado"), "error")
+            nombre = f"{c['alumno']['nombre']} · " if c.get("alumno") else ""
+            avisar(f"{nombre}{c.get('mensaje', '')}", tipo)
+
     ultimo: dict[str, float] = {}
+    # Con ROSTRO_EN_SIMULADOR: lecturas que esperan la foto del simulador. Si la
+    # pantalla no la toma a tiempo (está cerrada o sin cámara), la estación la
+    # registra sin foto con el MISMO identificador único, así nunca se pierde.
+    esperando: list[tuple[float, dict]] = []
     try:
         while not parar.is_set():
             uid = lector.esperar_uid(timeout=1.0)
+            ahora_m = time.monotonic()
+            vencidas = [e for limite, e in esperando if limite <= ahora_m]
+            esperando[:] = [(limite, e) for limite, e in esperando if limite > ahora_m]
+            for e in vencidas:
+                if not api.lectura_sin_tomar(e["identificador_unico"]):
+                    log.debug("El simulador ya tomó la lectura de %s", e["uid"])
+                    continue
+                avisar("No llegó la foto desde la pantalla; se registra solo con la tarjeta.", "aviso")
+                e["imagen_base64"] = None
+                registrar(e)
             if not uid:
                 continue
             t = time.monotonic()
@@ -162,26 +195,21 @@ def main(argv=None):
                 continue
 
             ts = ahora_iso()
-            foto = camara.capturar_jpeg() if camara else None
             evento = {
                 "identificador_unico": f"{uid}|{cfg.station_id}|{ts}",
                 "uid": uid, "marca_tiempo": ts, "sensor_id": sensor_id,
-                "imagen_base64": base64.b64encode(foto).decode() if foto else None,
             }
-            cola.agregar(evento)
-            sync.vaciar()
-            r = sync.ultimo_resultado.pop(evento["identificador_unico"], None)
-            if r is None or r.tipo == "reintentar" or r.tipo == "credenciales":
-                avisar("Lectura guardada. Se enviará en cuanto vuelva la conexión.", "aviso")
-            elif r.tipo == "pendiente":
-                avisar(r.cuerpo.get("mensaje") or "Lectura recibida; se confirmará en unos minutos.", "aviso")
-            elif r.tipo == "invalido":
-                avisar(r.cuerpo.get("mensaje") or "Lectura no válida.", "error")
-            else:
-                c = r.cuerpo
-                tipo = {"valida": "ok", "retardo": "ok", "duplicado": "ok", "reintentar": "aviso"}.get(c.get("resultado"), "error")
-                nombre = f"{c['alumno']['nombre']} · " if c.get("alumno") else ""
-                avisar(f"{nombre}{c.get('mensaje', '')}", tipo)
+            if cfg.rostro_en_simulador:
+                # La foto la toma la pantalla del simulador con la cámara del navegador.
+                r = api.lectura_pendiente(evento)
+                if r.tipo == "ok":
+                    avisar(f"Tarjeta {uid} leída. Mira a la cámara en la pantalla.", "info")
+                    esperando.append((time.monotonic() + cfg.espera_rostro_seconds, evento))
+                    continue
+                log.info("No se pudo avisar al simulador (%s); se registra sin foto.", r.tipo)
+            foto = camara.capturar_jpeg() if camara else None
+            evento["imagen_base64"] = base64.b64encode(foto).decode() if foto else None
+            registrar(evento)
     except KeyboardInterrupt:
         pass
     finally:

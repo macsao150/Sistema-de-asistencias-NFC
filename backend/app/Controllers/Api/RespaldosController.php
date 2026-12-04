@@ -34,8 +34,10 @@ class RespaldosController extends BaseApiController
 
     /**
      * GET /api/respaldos/descargar.sql
-     * Genera el .sql al momento y lo envía. Si TiDB está caído responde 503 con
-     * el formato de error de siempre, y la pantalla lo explica sin romperse.
+     * El archivo se ENVÍA MIENTRAS SE GENERA (por partes). Así el navegador recibe
+     * datos desde el primer segundo y ni Nginx, ni Render, ni el navegador cortan
+     * por tiempo de espera aunque TiDB en la nube tarde. Si TiDB está caído se
+     * responde 503 con el formato de error de siempre, antes de enviar nada.
      */
     public function descargarSql()
     {
@@ -43,27 +45,46 @@ class RespaldosController extends BaseApiController
             throw new ServiceUnavailableException('tidb', 'TiDB no está disponible. Intenta descargar el respaldo cuando se restablezca.');
         }
         try {
-            $r = (new RespaldoService())->archivoSqlParaDescargar();
-        } catch (ServiceUnavailableException $e) {
-            throw $e;
+            $volcar = (new RespaldoService())->preparaDescargaSql();
         } catch (Throwable $e) {
             log_message('error', '[respaldo] descarga .sql: ' . $e->getMessage());
 
-            throw new ServiceUnavailableException('tidb', 'No se pudo generar el archivo .sql. Intenta de nuevo en unos segundos.');
+            throw new ServiceUnavailableException('tidb', 'No se pudo conectar a TiDB para generar el archivo. Intenta de nuevo en unos segundos.');
         }
 
+        @set_time_limit(600);
+        @ignore_user_abort(false);
+        $nombre = 'respaldo_tidb_' . date('Ymd_His') . '.sql';
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/sql; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $nombre . '"');
+        header('Cache-Control: no-store');
+        header('X-Accel-Buffering: no'); // Nginx: no acumular, enviar conforme llega
+        flush();
+
+        $r = null;
         try {
-            Bitacora::registrar('descarga_respaldo_sql', $r['nombre'], "Descarga de respaldo .sql ({$r['tablas']} tablas, {$r['registros']} registros)");
-        } catch (Throwable) {
-            // La bitácora no debe impedir la descarga.
+            $r = $volcar(static function (string $s): void {
+                echo $s;
+                flush();
+            });
+        } catch (Throwable $e) {
+            log_message('error', '[respaldo] descarga .sql interrumpida: ' . $e->getMessage());
+            echo "\n-- ERROR: la conexión con TiDB se interrumpió. Este archivo está INCOMPLETO; vuelve a descargarlo.\n";
+            flush();
         }
 
-        $contenido = file_get_contents($r['archivo']);
-        @unlink($r['archivo']);
+        if ($r) {
+            try {
+                Bitacora::registrar('descarga_respaldo_sql', $nombre, "Descarga de respaldo .sql ({$r['tablas']} tablas, {$r['registros']} registros)");
+            } catch (Throwable) {
+                // La bitácora no debe afectar la descarga.
+            }
+        }
 
-        return $this->response->setHeader('Content-Type', 'application/sql; charset=utf-8')
-            ->setHeader('Content-Disposition', 'attachment; filename="' . $r['nombre'] . '"')
-            ->setHeader('Cache-Control', 'no-store')
-            ->setBody($contenido);
+        // Todo ya se envió; CodeIgniter no tiene nada más que mandar.
+        return $this->response->setBody('');
     }
 }
