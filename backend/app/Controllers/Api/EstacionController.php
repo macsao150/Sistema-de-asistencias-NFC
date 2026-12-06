@@ -34,7 +34,10 @@ class EstacionController extends BaseApiController
             $dia = AttendanceService::DIAS[(int) date('N')];
             $s['clases_hoy'] = $db->table('horario h')->select('h.hora_inicio, h.hora_fin, m.nombre AS materia, g.nombre AS grupo')
                 ->join('materia m', 'm.materia_id = h.materia_id')->join('grupo g', 'g.grupo_id = h.grupo_id')
-                ->where(['h.salon_id' => $s['salon_id'], 'h.dia' => $dia])->orderBy('h.hora_inicio')->get()->getResultArray();
+                ->where(['h.salon_id' => $s['salon_id'], 'h.dia' => $dia])
+                ->where('h.fecha_inicio_vigencia <=', date('Y-m-d'))
+                ->groupStart()->where('h.fecha_fin_vigencia IS NULL')->orWhere('h.fecha_fin_vigencia >=', date('Y-m-d'))->groupEnd()
+                ->orderBy('h.hora_inicio')->get()->getResultArray();
 
             return $s;
         });

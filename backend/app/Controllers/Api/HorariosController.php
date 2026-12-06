@@ -31,19 +31,27 @@ class HorariosController extends BaseApiController
         'fecha_fin_vigencia'    => 'permit_empty|valid_date[Y-m-d]',
     ];
 
-    /** GET /api/horarios?salon_id=&grupo_id=&profesor_id=&dia= */
+    /**
+     * GET /api/horarios?salon_id=&grupo_id=&profesor_id=&dia=&todos=1
+     * Por omisión solo los bloques vigentes (o futuros): un bloque quitado que
+     * tenía clases se conserva para el historial, pero ya no aparece aquí.
+     */
     public function index()
     {
         $f = array_filter([
             'h.salon_id' => $this->entero('salon_id'), 'h.grupo_id' => $this->entero('grupo_id'),
             'h.profesor_id' => $this->entero('profesor_id'), 'h.dia' => $this->request->getGet('dia'),
         ]);
+        $todos = $this->request->getGet('todos') === '1';
+        $hoy   = date('Y-m-d');
 
         return $this->ok(Tidb::run(static fn (BaseConnection $db) => $db->table('horario h')
             ->select('h.*, m.nombre AS materia, g.nombre AS grupo, p.nombre AS profesor, sa.nombre AS salon')
             ->join('materia m', 'm.materia_id = h.materia_id')->join('grupo g', 'g.grupo_id = h.grupo_id')
             ->join('profesor p', 'p.profesor_id = h.profesor_id')->join('salon sa', 'sa.salon_id = h.salon_id')
-            ->where($f)->orderBy("FIELD(h.dia,'lunes','martes','miercoles','jueves','viernes','sabado','domingo')", '', false)
+            ->where($f)
+            ->when(! $todos, static fn ($q) => $q->groupStart()->where('h.fecha_fin_vigencia IS NULL')->orWhere('h.fecha_fin_vigencia >=', $hoy)->groupEnd())
+            ->orderBy("FIELD(h.dia,'lunes','martes','miercoles','jueves','viernes','sabado','domingo')", '', false)
             ->orderBy('h.hora_inicio')->get()->getResultArray()));
     }
 
@@ -87,7 +95,7 @@ class HorariosController extends BaseApiController
             if ($db->table('sesion')->where('horario_id', $id)->countAllResults()) {
                 $db->table('horario')->where('horario_id', $id)->update(['fecha_fin_vigencia' => date('Y-m-d', strtotime('-1 day'))]);
 
-                return 'El bloque tenía clases registradas: se finalizó su vigencia para conservar el historial.';
+                return 'Bloque quitado del horario. Sus clases anteriores se conservan en el historial.';
             }
             $db->table('horario')->where('horario_id', $id)->delete();
 

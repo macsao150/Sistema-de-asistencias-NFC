@@ -54,7 +54,7 @@ services:
       - key: COMPREFACE_API_KEY
         sync: false
       - key: FACIAL_UMBRAL_SIMILITUD
-        value: "0.85"
+        value: "0.80"
       # Primer arranque: crea tablas, índices y (si es 1) datos de demostración
       - key: RUN_INIT
         value: "1"

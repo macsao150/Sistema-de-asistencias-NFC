@@ -1,15 +1,18 @@
 <!doctype html>
 <html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pantalla de estación · Simulador</title>
-  <link rel="icon" href="../img/logo.svg" type="image/svg+xml">
-  <link href="../vendor/inter/inter.css" rel="stylesheet">
-  <link href="../vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="simulador.css" rel="stylesheet">
-</head>
-<!--
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pantalla de estación · Simulador</title>
+    <link rel="icon" href="../img/logo.svg" type="image/svg+xml" />
+    <link href="../vendor/inter/inter.css" rel="stylesheet" />
+    <link
+      href="../vendor/bootstrap-icons/bootstrap-icons.min.css"
+      rel="stylesheet"
+    />
+    <link href="simulador.css" rel="stylesheet" />
+  </head>
+  <!--
   Simulador de la pantalla de la estación (solo para pruebas en vivo).
   No forma parte de la app: no tiene menú ni inicio de sesión de usuarios.
   Se identifica como una estación (ID + llave) y:
@@ -20,113 +23,224 @@
     - le permite registrarse con su matrícula si falla la tarjeta o el rostro
       (POST /api/estacion/eventos con "matricula").
 -->
-<body>
-  <div class="pantalla" id="pantalla">
-    <header class="barra">
-      <div class="marca">
-        <img src="../img/logo.svg" alt="" width="40" height="40">
-        <div>
-          <div class="marca-titulo" id="titulo-estacion">Estación sin configurar</div>
-          <div class="marca-sub" id="sub-estacion">Simulador de pantalla para pruebas</div>
-        </div>
-      </div>
-      <div class="barra-der">
-        <span class="conexion" id="conexion"><span class="punto"></span><span id="conexion-texto">Sin configurar</span></span>
-        <span class="reloj" id="reloj">--:--</span>
-        <button class="btn-icono" id="btn-config" title="Configurar estación" aria-label="Configurar estación"><i class="bi bi-gear"></i></button>
-      </div>
-    </header>
-
-    <main class="centro">
-      <!-- Espera -->
-      <section class="estado-espera" id="espera">
-        <div class="anillo"><i class="bi bi-credit-card-2-front"></i></div>
-        <h1>Acerca tu credencial al lector</h1>
-        <p class="clase" id="clase-actual">Consultando la clase de este salón…</p>
-        <p class="camara-estado" id="camara-estado"></p>
-      </section>
-
-      <!-- Rostro: después de leer la tarjeta -->
-      <section class="estado-rostro oculto" id="rostro" aria-live="assertive">
-        <h1 id="rostro-titulo">Mira a la cámara</h1>
-        <p class="clase" id="rostro-sub">Tarjeta leída. Quédate quieto un momento.</p>
-        <div class="marco-camara">
-          <video id="video" autoplay muted playsinline></video>
-          <div class="cuenta-rostro" id="cuenta-rostro">3</div>
-        </div>
-      </section>
-
-      <!-- Resultado -->
-      <section class="resultado oculto" id="resultado" aria-live="assertive">
-        <div class="resultado-icono"><i class="bi" id="res-icono"></i></div>
-        <h1 id="res-titulo"></h1>
-        <div class="res-alumno" id="res-alumno"></div>
-        <p class="res-mensaje" id="res-mensaje"></p>
-        <div class="res-detalle" id="res-detalle"></div>
-        <button class="btn-grande btn-blanco oculto" id="res-matricula"><i class="bi bi-123"></i> Registrarme con mi matrícula</button>
-        <div class="cuenta"><div class="cuenta-barra" id="cuenta-barra"></div></div>
-      </section>
-    </main>
-
-    <footer class="pie">
-      <button class="btn-grande btn-secundario" id="btn-matricula">
-        <i class="bi bi-123"></i> ¿Falló tu tarjeta o tu rostro? Usa tu matrícula
-      </button>
-      <details class="prueba" id="prueba">
-        <summary><i class="bi bi-tools"></i> Modo prueba</summary>
-        <form id="f-uid" class="prueba-form" autocomplete="off">
-          <label for="uid">Simular lectura de tarjeta (UID)</label>
-          <div class="fila">
-            <input id="uid" name="uid" placeholder="94:88:CF:3D" maxlength="40" required>
-            <button type="submit">Enviar</button>
+  <body>
+    <div class="pantalla" id="pantalla">
+      <header class="barra">
+        <div class="marca">
+          <img src="../img/logo.svg" alt="" width="40" height="40" />
+          <div>
+            <div class="marca-titulo" id="titulo-estacion">
+              Estación sin configurar
+            </div>
+            <div class="marca-sub" id="sub-estacion">
+              Simulador de pantalla para pruebas
+            </div>
           </div>
-        </form>
-      </details>
-    </footer>
-  </div>
+        </div>
+        <div class="barra-der">
+          <span class="conexion" id="conexion"
+            ><span class="punto"></span
+            ><span id="conexion-texto">Sin configurar</span></span
+          >
+          <span class="reloj" id="reloj">--:--</span>
+          <button
+            class="btn-icono"
+            id="btn-config"
+            title="Configurar estación"
+            aria-label="Configurar estación"
+          >
+            <i class="bi bi-gear"></i>
+          </button>
+        </div>
+      </header>
 
-  <!-- Teclado de matrícula -->
-  <div class="capa oculto" id="capa-matricula" role="dialog" aria-modal="true" aria-labelledby="t-matricula">
-    <form class="ventana" id="f-matricula" autocomplete="off">
-      <h2 id="t-matricula">Registro con matrícula</h2>
-      <p class="ventana-sub">Escribe tu matrícula. Tu docente o prefectura revisará este registro.</p>
-      <input class="campo-matricula" id="matricula" inputmode="numeric" maxlength="20" placeholder="Matrícula" required>
-      <div class="teclado" id="teclado">
-        <button type="button">1</button><button type="button">2</button><button type="button">3</button>
-        <button type="button">4</button><button type="button">5</button><button type="button">6</button>
-        <button type="button">7</button><button type="button">8</button><button type="button">9</button>
-        <button type="button" data-accion="borrar" aria-label="Borrar"><i class="bi bi-backspace"></i></button>
-        <button type="button">0</button>
-        <button type="button" data-accion="limpiar" aria-label="Limpiar">C</button>
-      </div>
-      <div class="ventana-botones">
-        <button type="button" class="btn-grande btn-secundario" data-cerrar>Cancelar</button>
-        <button type="submit" class="btn-grande btn-primario" id="btn-enviar-matricula">Registrar asistencia</button>
-      </div>
-    </form>
-  </div>
+      <main class="centro">
+        <!-- Espera -->
+        <section class="estado-espera" id="espera">
+          <div class="anillo"><i class="bi bi-credit-card-2-front"></i></div>
+          <h1>Acerca tu credencial al lector</h1>
+          <p class="clase" id="clase-actual">
+            Consultando la clase de este salón…
+          </p>
+          <p class="camara-estado" id="camara-estado"></p>
+        </section>
 
-  <!-- Configuración de la estación -->
-  <div class="capa oculto" id="capa-config" role="dialog" aria-modal="true" aria-labelledby="t-config">
-    <form class="ventana" id="f-config" autocomplete="off">
-      <h2 id="t-config">Configurar estación</h2>
-      <p class="ventana-sub">Usa el mismo ID y la misma llave que el lector del salón (están en <b>Sensores › Ver llave</b>). Así esta pantalla muestra lo que lee la tarjeta real.</p>
-      <label for="cfg-id">ID de la estación</label>
-      <input id="cfg-id" placeholder="NFC-OFI-01" required>
-      <label for="cfg-llave">Llave de la estación</label>
-      <input id="cfg-llave" type="password" required>
-      <label for="cfg-api">Dirección de la API</label>
-      <input id="cfg-api" placeholder="/api">
-      <label class="casilla"><input type="checkbox" id="cfg-camara"> Tomar la foto del rostro con la cámara de esta computadora</label>
-      <p class="aviso-local">La llave se guarda solo en este navegador. Usa este simulador en una computadora de confianza.</p>
-      <p class="error-config oculto" id="cfg-error"></p>
-      <div class="ventana-botones">
-        <button type="button" class="btn-grande btn-secundario" data-cerrar>Cancelar</button>
-        <button type="submit" class="btn-grande btn-primario" id="btn-guardar-config">Guardar y conectar</button>
-      </div>
-    </form>
-  </div>
+        <!-- Rostro: después de leer la tarjeta -->
+        <section class="estado-rostro oculto" id="rostro" aria-live="assertive">
+          <h1 id="rostro-titulo">Mira a la cámara</h1>
+          <p class="clase" id="rostro-sub">
+            Tarjeta leída. Coloca tu cara dentro del óvalo.
+          </p>
+          <div class="marco-camara">
+            <video id="video" autoplay muted playsinline></video>
+            <svg
+              class="mascara"
+              viewBox="0 0 400 300"
+              preserveAspectRatio="xMidYMid slice"
+              aria-hidden="true"
+            >
+              <defs>
+                <mask id="hueco">
+                  <rect width="400" height="300" fill="#fff" />
+                  <ellipse cx="200" cy="145" rx="80" ry="106" fill="#000" />
+                </mask>
+              </defs>
+              <rect
+                width="400"
+                height="300"
+                fill="rgba(20,12,48,.5)"
+                mask="url(#hueco)"
+              />
+              <ellipse
+                cx="200"
+                cy="145"
+                rx="80"
+                ry="106"
+                fill="none"
+                stroke="#fff"
+                stroke-width="3"
+                stroke-dasharray="8 6"
+              />
+            </svg>
+            <div class="cuenta-rostro" id="cuenta-rostro">3</div>
+          </div>
+        </section>
 
-  <script type="module" src="simulador.js"></script>
-</body>
+        <!-- Resultado -->
+        <section class="resultado oculto" id="resultado" aria-live="assertive">
+          <div class="resultado-icono"><i class="bi" id="res-icono"></i></div>
+          <h1 id="res-titulo"></h1>
+          <div class="res-alumno" id="res-alumno"></div>
+          <p class="res-mensaje" id="res-mensaje"></p>
+          <div class="res-detalle" id="res-detalle"></div>
+          <button class="btn-grande btn-blanco oculto" id="res-matricula">
+            <i class="bi bi-123"></i> Registrarme con mi matrícula
+          </button>
+          <div class="cuenta">
+            <div class="cuenta-barra" id="cuenta-barra"></div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="pie">
+        <button class="btn-grande btn-secundario" id="btn-matricula">
+          <i class="bi bi-123"></i> ¿Falló tu tarjeta o tu rostro? Usa tu
+          matrícula
+        </button>
+        <details class="prueba" id="prueba">
+          <summary><i class="bi bi-tools"></i> Modo prueba</summary>
+          <form id="f-uid" class="prueba-form" autocomplete="off">
+            <label for="uid">Simular lectura de tarjeta (UID)</label>
+            <div class="fila">
+              <input
+                id="uid"
+                name="uid"
+                placeholder="94:88:CF:3D"
+                maxlength="40"
+                required
+              />
+              <button type="submit">Enviar</button>
+            </div>
+          </form>
+        </details>
+      </footer>
+    </div>
+
+    <!-- Teclado de matrícula -->
+    <div
+      class="capa oculto"
+      id="capa-matricula"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="t-matricula"
+    >
+      <form class="ventana" id="f-matricula" autocomplete="off">
+        <h2 id="t-matricula">Registro con matrícula</h2>
+        <p class="ventana-sub">
+          Escribe tu matrícula. Tu docente o prefectura revisará este registro.
+        </p>
+        <input
+          class="campo-matricula"
+          id="matricula"
+          inputmode="numeric"
+          maxlength="20"
+          placeholder="Matrícula"
+          required
+        />
+        <div class="teclado" id="teclado">
+          <button type="button">1</button><button type="button">2</button
+          ><button type="button">3</button> <button type="button">4</button
+          ><button type="button">5</button><button type="button">6</button>
+          <button type="button">7</button><button type="button">8</button
+          ><button type="button">9</button>
+          <button type="button" data-accion="borrar" aria-label="Borrar">
+            <i class="bi bi-backspace"></i>
+          </button>
+          <button type="button">0</button>
+          <button type="button" data-accion="limpiar" aria-label="Limpiar">
+            C
+          </button>
+        </div>
+        <div class="ventana-botones">
+          <button type="button" class="btn-grande btn-secundario" data-cerrar>
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="btn-grande btn-primario"
+            id="btn-enviar-matricula"
+          >
+            Registrar asistencia
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Configuración de la estación -->
+    <div
+      class="capa oculto"
+      id="capa-config"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="t-config"
+    >
+      <form class="ventana" id="f-config" autocomplete="off">
+        <h2 id="t-config">Configurar estación</h2>
+        <p class="ventana-sub">
+          Usa el mismo ID y la misma llave que el lector del salón (están en
+          <b>Sensores › Ver llave</b>). Así esta pantalla muestra lo que lee la
+          tarjeta real.
+        </p>
+        <label for="cfg-id">ID de la estación</label>
+        <input id="cfg-id" placeholder="NFC-OFI-01" required />
+        <label for="cfg-llave">Llave de la estación</label>
+        <input id="cfg-llave" type="password" required />
+        <label for="cfg-api">Dirección de la API</label>
+        <input id="cfg-api" placeholder="/api" />
+        <label class="casilla"
+          ><input type="checkbox" id="cfg-camara" /> Tomar la foto del rostro
+          con la cámara de esta computadora</label
+        >
+        <p class="aviso-local">
+          La llave se guarda solo en este navegador. Usa este simulador en una
+          computadora de confianza.
+        </p>
+        <p class="error-config oculto" id="cfg-error"></p>
+        <div class="ventana-botones">
+          <button type="button" class="btn-grande btn-secundario" data-cerrar>
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="btn-grande btn-primario"
+            id="btn-guardar-config"
+          >
+            Guardar y conectar
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <script type="module" src="simulador.js"></script>
+  </body>
 </html>

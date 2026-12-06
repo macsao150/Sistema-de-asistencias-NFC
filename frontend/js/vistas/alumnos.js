@@ -1,5 +1,6 @@
 /** 02 · Alumnos, 03 · Nuevo alumno, 04 · Expediente del alumno (+ foto de referencia facial). */
 import { api } from '../api.js';
+import { registrarRostro, probarRostro } from '../rostro.js';
 import { esc, kpi, dos, vacio, opciones, alEnviar, toast, modal, cerrarModal, etqEstado, etqEvidencia, fechaCorta, hora, avisarError } from '../ui.js';
 
 const subnav = (activo) => `<div class="btn-group mb-3">
@@ -105,10 +106,13 @@ export async function expediente({ cont, params, usuario }) {
           <dt class="col-5 fw-normal text-secundario">Tarjeta NFC</dt><dd class="col-7 mono">${esc(a.uid || 'Sin tarjeta')}</dd></dl></div>
       </div></div>
       <div class="col-lg-7"><div class="tarjeta h-100">
-        <h2>${Number(a.foto_registrada) ? 'Foto registrada' : 'Foto sin registrar'}</h2>
-        <p class="sub">${Number(a.foto_registrada) ? 'La verificación facial está activa para este alumno.' : 'Reconocimiento facial pendiente: registra una foto de referencia con la autorización correspondiente.'}</p>
-        ${puedeEditar ? '<button class="btn btn-light" id="btn-foto" data-requiere="tidb"><i class="bi bi-camera"></i> Tomar o subir foto</button>' : ''}
-        <div class="small text-secundario mt-2">La foto se usará para apoyar la verificación de identidad.</div>
+        <h2>${Number(a.foto_registrada) ? 'Rostro registrado' : 'Rostro sin registrar'}</h2>
+        <p class="sub">${Number(a.foto_registrada) ? `La verificación facial está activa · ${Number(a.foto_registrada)} ${Number(a.foto_registrada) === 1 ? 'foto' : 'fotos'} de referencia.${Number(a.foto_registrada) < 3 ? ' Conviene repetir el registro guiado para mejorar el reconocimiento.' : ''}` : 'Reconocimiento facial pendiente: registra el rostro con la autorización correspondiente.'}</p>
+        <div class="d-flex gap-2 flex-wrap">
+          ${puedeEditar ? `<button class="btn btn-light" id="btn-foto" data-requiere="tidb"><i class="bi bi-person-bounding-box"></i> ${Number(a.foto_registrada) ? 'Volver a registrar rostro' : 'Registrar rostro'}</button>` : ''}
+          ${puedeEditar && Number(a.foto_registrada) ? '<button class="btn btn-light" id="btn-probar-rostro"><i class="bi bi-person-check"></i> Probar reconocimiento</button>' : ''}
+        </div>
+        <div class="small text-secundario mt-2">Se toman varias fotos (de frente, de lado, cerca y lejos) para apoyar la verificación de identidad.</div>
       </div></div>
     </div>
     <div class="row g-3 mb-3">
@@ -126,7 +130,8 @@ export async function expediente({ cont, params, usuario }) {
   }).catch(avisarError);
 
   cont.querySelector('#btn-editar')?.addEventListener('click', () => editar(a, () => expediente({ cont, params, usuario })));
-  cont.querySelector('#btn-foto')?.addEventListener('click', () => foto(a, () => expediente({ cont, params, usuario })));
+  cont.querySelector('#btn-foto')?.addEventListener('click', () => registrarRostro(a, () => expediente({ cont, params, usuario })));
+  cont.querySelector('#btn-probar-rostro')?.addEventListener('click', () => probarRostro(a));
 }
 
 async function editar(a, alGuardar) {
@@ -144,57 +149,3 @@ async function editar(a, alGuardar) {
   });
 }
 
-/** Captura con la cámara del navegador o carga de archivo; requiere confirmar la autorización. */
-function foto(a, alGuardar) {
-  let stream = null;
-  let blob = null;
-  const c = modal(`<div class="modal-header"><div><h5 class="modal-title">Registrar foto del alumno</h5><div class="small text-secundario">Verificación de identidad con autorización</div></div></div>
-    <div class="modal-body">
-      <div class="small mb-2"><b>Estudiante:</b> ${esc(a.nombre)} · ${esc(a.matricula)}</div>
-      <div class="alert alert-light border small">Obtén la autorización del alumno o su tutor conforme al aviso de privacidad antes de continuar.</div>
-      <div class="d-flex gap-3 align-items-start">
-        <div class="foto-ref" style="width:200px;height:160px" id="previa">Sin foto</div>
-        <div class="d-flex flex-column gap-2">
-          <button class="btn btn-light" id="btn-cam"><i class="bi bi-camera-video"></i> Usar cámara</button>
-          <button class="btn btn-light d-none" id="btn-captura"><i class="bi bi-camera"></i> Capturar</button>
-          <label class="btn btn-light mb-0"><i class="bi bi-upload"></i> Subir foto<input type="file" accept="image/jpeg,image/png" hidden id="archivo"></label>
-          <div class="small text-secundario">Rostro de frente y bien iluminado. JPG o PNG · Máximo 5 MB.</div>
-        </div></div>
-      <div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="autorizo"><label class="form-check-label small" for="autorizo">
-        Cuento con la autorización para el uso biométrico del alumno o de su tutor, cuando corresponda, conforme al aviso de privacidad.</label></div>
-    </div>
-    <div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" id="btn-guardar-foto" disabled>Registrar foto</button></div>`);
-  const previa = c.querySelector('#previa');
-  const listo = () => { c.querySelector('#btn-guardar-foto').disabled = !(blob && c.querySelector('#autorizo').checked); };
-  c.querySelector('#autorizo').onchange = listo;
-  c.querySelector('#archivo').onchange = (e) => {
-    blob = e.target.files[0] || null;
-    if (blob) previa.innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="">`;
-    listo();
-  };
-  c.querySelector('#btn-cam').onclick = async () => {
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
-      previa.innerHTML = '<video autoplay playsinline></video>';
-      previa.querySelector('video').srcObject = stream;
-      c.querySelector('#btn-captura').classList.remove('d-none');
-    } catch { toast('No se pudo acceder a la cámara. Sube una foto en su lugar.', 'aviso'); }
-  };
-  c.querySelector('#btn-captura').onclick = () => {
-    const v = previa.querySelector('video');
-    const cv = Object.assign(document.createElement('canvas'), { width: v.videoWidth, height: v.videoHeight });
-    cv.getContext('2d').drawImage(v, 0, 0);
-    cv.toBlob((b) => { blob = b; previa.innerHTML = `<img src="${URL.createObjectURL(b)}" alt="">`; stream?.getTracks().forEach((t) => t.stop()); listo(); }, 'image/jpeg', 0.9);
-  };
-  c.querySelector('#btn-guardar-foto').onclick = async (e) => {
-    e.target.disabled = true;
-    const form = new FormData();
-    form.append('foto', blob, 'foto.jpg');
-    form.append('autorizacion', '1');
-    try {
-      const r = await api(`/alumnos/${a.alumno_id}/foto`, { metodo: 'POST', form });
-      cerrarModal(); toast(r.mensaje); alGuardar();
-    } catch (err) { avisarError(err); e.target.disabled = false; }
-  };
-  document.getElementById('modal').addEventListener('hidden.bs.modal', () => stream?.getTracks().forEach((t) => t.stop()), { once: true });
-}

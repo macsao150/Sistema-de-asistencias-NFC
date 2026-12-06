@@ -184,4 +184,106 @@ class AlumnosController extends BaseApiController
 
         return $this->ok(['mensaje' => 'Foto registrada. La verificación facial ya está activa para este alumno.'], 201);
     }
+    /**
+     * POST /api/alumnos/{id}/rostro  JSON {imagenes:[{base64, paso}], autorizacion:1}
+     * Registro guiado: varias fotos (frente, giros, cerca y lejos). Primero se
+     * registran las nuevas; si al menos MIN_FOTOS tienen rostro, se borran las
+     * anteriores del alumno en CompreFace. Si no, se descartan las nuevas y se
+     * conserva el registro previo.
+     */
+    public function rostro(int $id)
+    {
+        $min   = 3;
+        $datos = $this->datos();
+        if (! in_array($datos['autorizacion'] ?? null, ['1', 1, true, 'true'], true)) {
+            throw ApiException::validacion(['autorizacion' => 'Confirma que cuentas con la autorización para el uso biométrico.']);
+        }
+        $imagenes = array_slice(array_values((array) ($datos['imagenes'] ?? [])), 0, 12);
+        if (count($imagenes) < $min) {
+            throw ApiException::validacion(['imagenes' => "Toma al menos {$min} fotos."]);
+        }
+        $alumno = Tidb::run(static fn (BaseConnection $db) => $db->table('alumno')->where('alumno_id', $id)->get()->getRowArray())
+            ?? throw ApiException::noEncontrado('El alumno');
+
+        $cf = new CompreFaceClient();
+        try {
+            $anteriores = $cf->rostrosDe($alumno['matricula']);
+            $nuevas     = [];
+            $pasos      = [];
+            foreach ($imagenes as $n => $img) {
+                $paso = (string) ($img['paso'] ?? ('Foto ' . ($n + 1)));
+                $bin  = base64_decode((string) ($img['base64'] ?? ''), true);
+                if (! $bin || strlen($bin) > 5 * 1024 * 1024) {
+                    $pasos[] = ['paso' => $paso, 'ok' => false, 'motivo' => 'Imagen no válida.'];
+                    continue;
+                }
+                try {
+                    $nuevas[] = $cf->registrarRostro($alumno['matricula'], $bin);
+                    $pasos[]  = ['paso' => $paso, 'ok' => true];
+                } catch (\RuntimeException $e) {
+                    if ($e instanceof ServiceUnavailableException) {
+                        throw $e;
+                    }
+                    $pasos[] = ['paso' => $paso, 'ok' => false, 'motivo' => 'No se detectó un rostro claro.'];
+                }
+            }
+            if (count($nuevas) < $min) {
+                foreach ($nuevas as $imageId) {
+                    $cf->eliminarRostro($imageId);
+                }
+                throw new ApiException(422, 'pocas_fotos_validas',
+                    "Solo se detectó el rostro en " . count($nuevas) . " de " . count($imagenes) . " fotos. Mejora la luz, quita lentes oscuros o gorra y repite el escaneo.",
+                    ['pasos' => $pasos]);
+            }
+            foreach ($anteriores as $imageId) {
+                $cf->eliminarRostro($imageId);
+            }
+        } catch (ServiceUnavailableException) {
+            throw new ApiException(503, 'servicio_no_disponible',
+                'El servicio de reconocimiento facial no está disponible. Intenta registrar el rostro más tarde.', [], true);
+        }
+
+        Tidb::transaccion(static function (BaseConnection $db) use ($id, $alumno, $nuevas) {
+            $db->table('registro_facial')->where('alumno_id', $id)->update(['activo' => 0]);
+            foreach ($nuevas as $imageId) {
+                $db->table('registro_facial')->insert([
+                    'alumno_id' => $id, 'referencia_plantilla' => $alumno['matricula'] . '/' . $imageId,
+                    'modelo' => 'CompreFace', 'activo' => 1, 'fecha_registro' => date('Y-m-d H:i:s'),
+                ]);
+            }
+        });
+        Bitacora::registrar('registro_facial', 'alumno #' . $id, 'Rostro registrado (' . count($nuevas) . " fotos) para {$alumno['matricula']}");
+
+        return $this->ok([
+            'mensaje' => 'Rostro registrado con ' . count($nuevas) . ' fotos. La verificación facial ya está activa.',
+            'fotos'   => count($nuevas), 'pasos' => $pasos,
+        ], 201);
+    }
+
+    /**
+     * POST /api/alumnos/{id}/rostro/probar  {imagen_base64}
+     * Prueba el reconocimiento con una foto nueva, sin registrar asistencia.
+     */
+    public function probarRostro(int $id)
+    {
+        $bin = base64_decode((string) ($this->datos()['imagen_base64'] ?? ''), true);
+        if (! $bin) {
+            throw ApiException::validacion(['imagen_base64' => 'Falta la foto.']);
+        }
+        $alumno = Tidb::run(static fn (BaseConnection $db) => $db->table('alumno')->where('alumno_id', $id)->get()->getRowArray())
+            ?? throw ApiException::noEncontrado('El alumno');
+        $svc = new \App\Services\AttendanceService();
+        $f   = $svc->verificarRostro($bin);
+        if ($f['resultado'] === 'servicio_no_disponible') {
+            throw new ApiException(503, 'servicio_no_disponible', 'El servicio de reconocimiento facial no está disponible.', [], true);
+        }
+        $r = $svc->compararRostro($f, $alumno['matricula'], true);
+
+        return $this->ok([
+            'resultado' => $f['resultado'] === 'sin_rostro' ? 'sin_rostro' : $r['resultado'],
+            'similitud' => isset($r['similitud_dueno']) ? round((float) $r['similitud_dueno'], 3) : null,
+            'umbral'    => $r['umbral'] ?? (new CompreFaceClient())->umbral(),
+            'parecido_a' => ($r['sujeto'] ?? null) !== $alumno['matricula'] ? ($r['sujeto'] ?? null) : null,
+        ]);
+    }
 }

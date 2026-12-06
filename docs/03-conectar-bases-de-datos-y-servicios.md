@@ -98,14 +98,26 @@ servidor (idealmente con GPU o al menos 4 núcleos y 8 GB de RAM).
    ```ini
    COMPREFACE_URL=http://10.0.0.20:8000
    COMPREFACE_API_KEY=00000000-0000-0000-0000-000000000000
-   COMPREFACE_TIMEOUT=3
-   FACIAL_UMBRAL_SIMILITUD=0.85
+   COMPREFACE_TIMEOUT=8
+   FACIAL_UMBRAL_SIMILITUD=0.80
    ```
 
-4. Registra los rostros: en **Alumnos › Expediente › Registrar foto** sube una
-   foto frontal. El backend la envía a `POST /api/v1/recognition/faces?subject=<matrícula>`
-   y guarda la referencia en `registro_facial`.
-   Para cargas masivas, llama a ese mismo endpoint de CompreFace con un script.
+4. Registra los rostros: en **Alumnos › Expediente › Registrar rostro**. Es un
+   escaneo guiado con un óvalo de referencia que toma **7 fotos** (de frente,
+   girando a cada lado, barbilla arriba y abajo, cerca y lejos). CompreFace compara
+   contra todas las fotos del sujeto, así que varias posturas reconocen mucho mejor
+   que una sola foto frontal. El backend (`POST /api/alumnos/{id}/rostro`) registra
+   las nuevas en `POST /api/v1/recognition/faces?subject=<matrícula>` y, si al menos
+   3 tienen rostro, borra las anteriores del alumno. También se pueden subir de 3 a 10 fotos.
+5. Pulsa **Probar reconocimiento** (`POST /api/alumnos/{id}/rostro/probar`): toma una
+   foto nueva y muestra la similitud contra el umbral, sin registrar asistencia.
+   El simulador también muestra la similitud en cada lectura.
+
+   **Calibrar el umbral.** Si alumnos bien registrados salen como "no se pudo confirmar"
+   con similitudes de 0.75–0.79, baja `FACIAL_UMBRAL_SIMILITUD` (p. ej. 0.75). Si dos
+   alumnos distintos se confunden por encima del umbral, súbelo. Al reconocer se piden
+   3 candidatos: basta con que el dueño de la tarjeta supere el umbral y nadie más lo
+   aventaje por 0.03 o más.
 
 **Dónde está el código**: `app/Libraries/Facial/CompreFaceClient.php`
 (`reconocer`, `registrarRostro`, `salud`). La interpretación de resultados está
@@ -187,10 +199,10 @@ reconfigurar las estaciones. Detalles en [07-estacion.md](07-estacion.md).
 |---|---|---|
 | `APP_SECRET` | — | Firma de tokens (≥ 32 caracteres) |
 | `STATION_SECRET` | — | Derivación de llaves de estación |
-| `APP_BASE_URL`, `APP_TIMEZONE` | — , `America/Mexico_City` | URL pública y zona horaria de las reglas |
+| `APP_BASE_URL`, `APP_TIMEZONE` | — , `America/Mazatlan` | URL pública y zona horaria de las reglas |
 | `TIDB_*` | — | Ver 3.1 |
 | `MONGO_*` | — | Ver 3.2 |
-| `COMPREFACE_*`, `FACIAL_UMBRAL_SIMILITUD` | — , 0.85 | Ver 3.3 |
+| `COMPREFACE_*`, `FACIAL_UMBRAL_SIMILITUD` | — , 0.80 | Ver 3.3 |
 | `REALTIME_URL`, `REALTIME_SECRET` | — | Ver 3.4 |
 | `CB_FAILURE_THRESHOLD`, `CB_OPEN_SECONDS` | 3, 30 | Cortacircuitos |
 | `HEALTH_CACHE_SECONDS` | 5 | Caché del health check |

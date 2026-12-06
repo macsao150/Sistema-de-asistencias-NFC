@@ -72,7 +72,17 @@ class AttendanceService
         $e['uid']        = $e['matricula'] === '' ? self::normalizarUid((string) ($e['uid'] ?? '')) : null;
         $ts              = self::fecha($e['marca_tiempo']);
         $eventoId        = EvidenceStore::idDeterminista($e['identificador_unico']);
-        $imagen          = ! empty($e['imagen_base64']) ? base64_decode($e['imagen_base64'], true) : null;
+        // Una foto (imagen_base64) o hasta 3 cuadros seguidos (imagenes_base64): se usa el que mejor reconozca.
+        $imagenes = [];
+        foreach (array_slice((array) ($e['imagenes_base64'] ?? []), 0, 3) as $b64) {
+            if (is_string($b64) && ($bin = base64_decode($b64, true))) {
+                $imagenes[] = $bin;
+            }
+        }
+        if (! $imagenes && ! empty($e['imagen_base64']) && ($bin = base64_decode($e['imagen_base64'], true))) {
+            $imagenes[] = $bin;
+        }
+        unset($e['imagenes_base64']);
 
         // 1) Idempotencia en MongoDB (si está disponible).
         $previo = $this->buscarEventoPrevio($eventoId);
@@ -81,7 +91,9 @@ class AttendanceService
         }
 
         // 2) Verificación facial (independiente de las bases de datos).
-        $facialRes = $this->verificarRostro($imagen);
+        $facialRes = $this->verificarRostros($imagenes);
+        $imagen    = $imagenes[$facialRes['indice'] ?? 0] ?? null;
+        unset($facialRes['indice']);
 
         // 3-6) Validación y consolidación en TiDB.
         try {
@@ -228,6 +240,34 @@ class AttendanceService
 
     // ------------------------------------------------------------------ facial
 
+    /**
+     * Varias fotos del mismo intento: se queda con la de mayor similitud.
+     * "indice" dice cuál foto se eligió (para guardarla como evidencia).
+     */
+    public function verificarRostros(array $imagenes): array
+    {
+        $mejor = ['resultado' => 'sin_captura', 'sujeto' => null, 'similitud' => null, 'indice' => 0];
+        $orden = ['sin_captura' => 0, 'servicio_no_disponible' => 1, 'sin_rostro' => 2, 'reconocido' => 3];
+        $candidatos = [];
+        foreach (array_values($imagenes) as $i => $img) {
+            $r = $this->verificarRostro($img) + ['indice' => $i];
+            foreach ($r['candidatos'] ?? [] as $c) {
+                $candidatos[$c['sujeto']] = max($candidatos[$c['sujeto']] ?? 0, $c['similitud']);
+            }
+            if ($orden[$r['resultado']] > $orden[$mejor['resultado']]
+                || ($r['resultado'] === $mejor['resultado'] && (float) $r['similitud'] > (float) $mejor['similitud'])) {
+                $mejor = $r;
+            }
+            if ($r['resultado'] === 'servicio_no_disponible') {
+                break; // no insistir con un servicio caído
+            }
+        }
+        arsort($candidatos);
+        $mejor['candidatos'] = array_map(static fn ($s, $v) => ['sujeto' => (string) $s, 'similitud' => $v], array_keys($candidatos), $candidatos);
+
+        return $mejor;
+    }
+
     /** @return array{resultado:string, sujeto:?string, similitud:?float} */
     public function verificarRostro(?string $imagen): array
     {
@@ -241,7 +281,8 @@ class AttendanceService
                 return ['resultado' => 'sin_rostro', 'sujeto' => null, 'similitud' => null];
             }
 
-            return ['resultado' => 'reconocido', 'sujeto' => $r['sujeto'], 'similitud' => $r['similitud']];
+            return ['resultado' => 'reconocido', 'sujeto' => $r['sujeto'], 'similitud' => $r['similitud'],
+                'candidatos' => array_map(static fn ($s, $v) => ['sujeto' => (string) $s, 'similitud' => $v], array_keys($r['candidatos'] ?? []), $r['candidatos'] ?? [])];
         } catch (ServiceUnavailableException) {
             return ['resultado' => 'servicio_no_disponible', 'sujeto' => null, 'similitud' => null];
         } catch (Throwable $ex) {
@@ -268,10 +309,20 @@ class AttendanceService
             return ['resultado' => 'no_concluyente'] + $f;
         }
         $sim = (float) ($f['similitud'] ?? 0);
-        if ($f['sujeto'] === $matricula && $sim >= $umbral) {
+        // Similitud con el dueño de la tarjeta, aunque no haya quedado primero.
+        $delDueno = (string) $f['sujeto'] === $matricula ? $sim : null;
+        foreach ($f['candidatos'] ?? [] as $c) {
+            if ((string) $c['sujeto'] === $matricula) {
+                $delDueno = max((float) $delDueno, (float) $c['similitud']);
+            }
+        }
+        $f['similitud_dueno'] = $delDueno;
+        $f['umbral']          = $umbral;
+        // Coincide si el dueño supera el umbral y nadie más se le adelanta claramente.
+        if ($delDueno !== null && $delDueno >= $umbral && ($sim - $delDueno) < 0.03) {
             return ['resultado' => 'coincide'] + $f;
         }
-        if ($f['sujeto'] !== null && $f['sujeto'] !== $matricula && $sim >= $umbral) {
+        if ($f['sujeto'] !== null && (string) $f['sujeto'] !== $matricula && $sim >= $umbral) {
             return ['resultado' => 'no_coincide'] + $f;
         }
 
@@ -362,7 +413,7 @@ class AttendanceService
             'alumno_identificado_id' => $d['alumno']['alumno_id'] ?? null,
             'sujeto_compreface'      => $d['facial']['sujeto'] ?? null,
             'resultado'              => $d['facial']['resultado'],
-            'confianza'              => $d['facial']['similitud'] ?? null,
+            'confianza'              => $d['facial']['similitud_dueno'] ?? $d['facial']['similitud'] ?? null,
             'coincide_con_tarjeta'   => ($d['facial']['resultado'] ?? '') === 'coincide',
             'marca_tiempo'           => $ts->format(DATE_ATOM),
         ];
@@ -466,6 +517,9 @@ class AttendanceService
                 : ($mensajes[$d['resultado']] ?? ''),
             'alumno'         => $d['alumno'] ? ['nombre' => $d['alumno']['nombre'], 'matricula' => $d['alumno']['matricula']] : null,
             'facial'         => $d['facial']['resultado'] ?? null,
+            // Para calibrar en las pruebas: similitud con el dueño de la tarjeta y umbral usado.
+            'similitud'      => isset($d['facial']['similitud_dueno']) ? round((float) $d['facial']['similitud_dueno'], 3) : null,
+            'umbral'         => $d['facial']['umbral'] ?? null,
             'evento_id'      => $d['evento_id'],
             'servicio_degradado' => ($d['facial']['resultado'] ?? '') === 'servicio_no_disponible' ? 'facial' : null,
         ];

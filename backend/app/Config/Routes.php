@@ -76,6 +76,8 @@ $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function (R
         $r->post('alumnos', 'AlumnosController::crear');
         $r->put('alumnos/(:num)', 'AlumnosController::actualizar/$1');
         $r->post('alumnos/(:num)/foto', 'AlumnosController::foto/$1');
+        $r->post('alumnos/(:num)/rostro', 'AlumnosController::rostro/$1');
+        $r->post('alumnos/(:num)/rostro/probar', 'AlumnosController::probarRostro/$1');
 
         $r->get('tarjetas/ultima-lectura', 'TarjetasController::ultimaLectura');
         $r->post('tarjetas/vincular', 'TarjetasController::vincular');
